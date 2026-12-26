@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="85 244 220 205" width="220" height="205">
+<defs>
+<radialGradient id="flake-fill" gradientUnits="userSpaceOnUse" cx="177" cy="325" r="101">
+  <stop offset="0" stop-color="#FFFFFF"/>
+  <stop offset="0.6" stop-color="#F0F6FF"/>
+  <stop offset="1" stop-color="#C6DAF7"/>
+ </radialGradient>
+<g id="flake-line"><path d="M195 305V284.5M186 295.5L195 302.5L204 295.5"/></g>
+<g id="flake-arm-shadow">
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M195 355V280.5" stroke-width="19"/>
+   <path d="M170 289.5L195 308.5L220 289.5" stroke-width="13.5"/>
+  </g>
+ </g>
+<g id="flake-arm">
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M195 355V280.5" stroke-width="17"/>
+   <path d="M170 289.5L195 308.5L220 289.5" stroke-width="11.5"/>
+  </g>
+ </g>
+<linearGradient id="hanger-on" x1="0" x2="1" y1="0" y2="0">
+  <stop offset="0" stop-color="#9A6A1E"/>
+  <stop offset="0.35" stop-color="#FFE7A8"/>
+  <stop offset="0.6" stop-color="#E9B04A"/>
+  <stop offset="1" stop-color="#9A6A1E"/>
+ </linearGradient>
+<g id="flake">
+  <path d="M195 249V258.5" stroke="#E9B04A" stroke-width="2"/>
+  <circle cx="195" cy="264" r="6" fill="none" stroke="url(#hanger-on)" stroke-width="2.6"/>
+  <path d="M180 278.5L181.5 269Q195 265.5 208.5 269L210 278.5Z" fill="url(#hanger-on)"/>
+  <g transform="translate(0 4)" opacity="0.35" stroke="#0A1630">
+   <use xlink:href="#flake-arm-shadow" transform="rotate(0 195 355)"/>
+   <use xlink:href="#flake-arm-shadow" transform="rotate(60 195 355)"/>
+   <use xlink:href="#flake-arm-shadow" transform="rotate(120 195 355)"/>
+   <use xlink:href="#flake-arm-shadow" transform="rotate(180 195 355)"/>
+   <use xlink:href="#flake-arm-shadow" transform="rotate(240 195 355)"/>
+   <use xlink:href="#flake-arm-shadow" transform="rotate(300 195 355)"/>
+   <circle cx="195" cy="355" r="48" fill="#0A1630" stroke="none"/>
+  </g>
+  <g stroke="url(#flake-fill)">
+   <use xlink:href="#flake-arm" transform="rotate(0 195 355)"/>
+   <use xlink:href="#flake-arm" transform="rotate(60 195 355)"/>
+   <use xlink:href="#flake-arm" transform="rotate(120 195 355)"/>
+   <use xlink:href="#flake-arm" transform="rotate(180 195 355)"/>
+   <use xlink:href="#flake-arm" transform="rotate(240 195 355)"/>
+   <use xlink:href="#flake-arm" transform="rotate(300 195 355)"/>
+  </g>
+  <circle cx="195" cy="355" r="47" fill="url(#flake-fill)"/>
+  <g fill="none" stroke="var(--accent)" stroke-opacity="0.55" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+   <use xlink:href="#flake-line" transform="rotate(0 195 355)"/>
+   <use xlink:href="#flake-line" transform="rotate(60 195 355)"/>
+   <use xlink:href="#flake-line" transform="rotate(120 195 355)"/>
+   <use xlink:href="#flake-line" transform="rotate(180 195 355)"/>
+   <use xlink:href="#flake-line" transform="rotate(240 195 355)"/>
+   <use xlink:href="#flake-line" transform="rotate(300 195 355)"/>
+  </g>
+  <circle cx="195" cy="355" r="38.5" fill="none" stroke="var(--accent)" stroke-opacity="0.4" stroke-width="1.6"/>
+  <g transform="translate(174 334) scale(1.75)" fill="none" stroke="#0E8F66" stroke-width="2.2" stroke-linecap="round">
+   <path d="M12 3v8"/>
+   <path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>
+  </g>
+ </g>
+</defs>
+<use xlink:href="#flake"/>
+</svg>

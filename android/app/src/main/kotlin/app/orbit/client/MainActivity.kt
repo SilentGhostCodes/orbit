@@ -9,9 +9,11 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -36,6 +38,9 @@ class MainActivity : FlutterActivity() {
     private var pendingLink: String? = null
     private var links: MethodChannel? = null
 
+    /** Opened from the notification's «Другой сервер»: show the server list. UI thread only. */
+    private var pendingServers = false
+
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val json = intent.getStringExtra("status") ?: return
@@ -46,13 +51,21 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // a restored activity or one reopened from recents carries the old intent: not a new link
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (savedInstanceState == null && !fromHistory) pendingLink = linkOf(intent)
+        if (savedInstanceState == null && !fromHistory) {
+            pendingLink = linkOf(intent)
+            pendingServers = intent?.action == ACTION_SERVERS
+        }
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == ACTION_SERVERS) {
+            pendingServers = true
+            links?.invokeMethod("servers", null)
+            return
+        }
         val link = linkOf(intent) ?: return
         pendingLink = link
         // Flutter asks for it with "take", so a link is handed over exactly once
@@ -76,6 +89,10 @@ class MainActivity : FlutterActivity() {
                     "take" -> {
                         result.success(pendingLink)
                         pendingLink = null
+                    }
+                    "takeServers" -> {
+                        result.success(pendingServers)
+                        pendingServers = false
                     }
                     else -> result.notImplemented()
                 }
@@ -111,12 +128,6 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "status" -> result.success(toMap(VpnStore.status(this)))
-
-                "setAutoConnect" -> {
-                    val options = VpnStore.options(this).put("autoConnect", call.argument<Boolean>("on") == true)
-                    VpnStore.optionsFile(this).writeText(options.toString())
-                    result.success(null)
-                }
 
                 "libxray", "orbitPing" -> {
                     val request = call.argument<String>("request")!!
@@ -176,6 +187,33 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "vkAccount" -> result.success(VkAccount.statusFile(this).exists())
+
+                // bytes this app's uid moved, the VPN process's sockets to the server included
+                "traffic" -> {
+                    val uid = Process.myUid()
+                    val rx = TrafficStats.getUidRxBytes(uid)
+                    val tx = TrafficStats.getUidTxBytes(uid)
+                    result.success(mapOf("rx" to rx, "tx" to tx))
+                }
+
+                // Android's «Поделиться» window
+                "share" -> {
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text") ?: "")
+                    call.argument<String>("subject")?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
+                    val ok = runCatching { startActivity(Intent.createChooser(send, null)) }.isSuccess
+                    result.success(ok)
+                }
+
+                // a link from the app (support, a release page) in the browser or the app it belongs to
+                "openUrl" -> {
+                    val url = call.argument<String>("url") ?: ""
+                    val ok = runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.isSuccess
+                    result.success(ok)
+                }
 
                 "openVpnSettings" -> {
                     runCatching { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
@@ -306,9 +344,12 @@ class MainActivity : FlutterActivity() {
         "since" to json.optLong("since"),
         "error" to json.optString("error"),
         "server" to json.optString("server"),
+        "vk" to json.optString("vk"),
     )
 
     companion object {
+        /** The notification's «Другой сервер». */
+        const val ACTION_SERVERS = "app.orbit.client.SERVERS"
         private const val REQUEST_VPN = 1
         private const val REQUEST_NOTIFICATIONS = 2
     }

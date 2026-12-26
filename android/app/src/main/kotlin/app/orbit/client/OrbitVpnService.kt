@@ -4,12 +4,20 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
+import android.os.Process
 import libXray.DialerController
 import libXray.LibXray
 import org.json.JSONObject
@@ -24,8 +32,49 @@ import java.util.concurrent.Executors
 class OrbitVpnService : VpnService() {
     private val worker = Executors.newSingleThreadExecutor()
     private var tun: ParcelFileDescriptor? = null
-    private var running = false
-    private var serverName = ""
+    @Volatile private var running = false
+    @Volatile private var serverName = ""
+
+    /** When the tunnel came up; 0 while it is not up. The notification's speed runs only then. */
+    @Volatile private var connectedSince = 0L
+
+    private val main = Handler(Looper.getMainLooper())
+    private var lastRx = -1L
+    private var lastTx = -1L
+    private var lastAt = 0L
+
+    /**
+     * The notification's speed: every 3 seconds, only while the tunnel is up and the screen is on.
+     * The one timer Orbit keeps in the background. Main thread only.
+     */
+    private val speedTick = object : Runnable {
+        override fun run() {
+            if (connectedSince == 0L) return
+            val uid = Process.myUid()
+            val rx = TrafficStats.getUidRxBytes(uid)
+            val tx = TrafficStats.getUidTxBytes(uid)
+            val now = System.currentTimeMillis()
+            if (lastRx >= 0 && rx >= 0 && tx >= 0 && now > lastAt) {
+                val seconds = (now - lastAt) / 1000.0
+                val down = ((rx - lastRx).coerceAtLeast(0) / seconds).toLong()
+                val up = ((tx - lastTx).coerceAtLeast(0) / seconds).toLong()
+                notifyConnected("↓ ${speed(down)}   ↑ ${speed(up)}")
+            }
+            lastRx = rx
+            lastTx = tx
+            lastAt = now
+            main.postDelayed(this, 3000)
+        }
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_ON -> startSpeed()
+                Intent.ACTION_SCREEN_OFF -> main.removeCallbacks(speedTick)
+            }
+        }
+    }
 
     /** qWDTT's client, while the server is a qWDTT profile; stopped from any thread. */
     @Volatile private var qwdtt: QwdttTunnel? = null
@@ -44,6 +93,13 @@ class OrbitVpnService : VpnService() {
             )
         }
         current = this
+        val screen = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(screenReceiver, screen, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(screenReceiver, screen)
+        }
         // xray-core keeps every controller ever registered, so one per process, pointing at the live service
         if (!registered) {
             LibXray.registerDialerController(Protector)
@@ -111,9 +167,14 @@ class OrbitVpnService : VpnService() {
             }
 
             running = true
+            val since = System.currentTimeMillis()
             VpnStore.log(this, "connected: $serverName")
-            VpnStore.publish(this, VpnStore.CONNECTED, since = System.currentTimeMillis(), server = serverName)
-            foreground(getString(R.string.connected_to, serverName))
+            VpnStore.publish(this, VpnStore.CONNECTED, since = since, server = serverName)
+            connectedSince = since
+            main.post {
+                notifyConnected(getString(R.string.connected))
+                startSpeed()
+            }
         } catch (e: Throwable) {
             if (mine != generation) {
                 // replaced by a newer start, which takes it from here
@@ -200,6 +261,7 @@ class OrbitVpnService : VpnService() {
     }
 
     private fun stopCore() {
+        endSpeed()
         runCatching { LibXray.invoke(request("stopXray", JSONObject())) }
         runCatching { LibXray.resetDNS() }
         qwdtt?.let {
@@ -229,6 +291,8 @@ class OrbitVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        endSpeed()
+        runCatching { unregisterReceiver(screenReceiver) }
         qwdtt?.stop()
         if (running) {
             stopCore()
@@ -240,7 +304,38 @@ class OrbitVpnService : VpnService() {
         super.onDestroy()
     }
 
-    private fun foreground(text: String) {
+    /** Main thread: the speed ticks again from a fresh count, if the tunnel is up and the screen on. */
+    private fun startSpeed() {
+        main.removeCallbacks(speedTick)
+        if (connectedSince == 0L) return
+        if (!getSystemService(PowerManager::class.java).isInteractive) return
+        lastRx = -1
+        main.post(speedTick)
+    }
+
+    /**
+     * Any thread: no more speed. A tick already queued on the main thread runs before the reset
+     * posted here and sees nothing to do after it, so no stale notification is left behind.
+     */
+    private fun endSpeed() {
+        connectedSince = 0L
+        main.post { main.removeCallbacks(speedTick) }
+    }
+
+    private fun speed(bytesPerSecond: Long): String {
+        val kb = bytesPerSecond / 1024.0
+        return if (kb < 1000) "${kb.toLong()} КБ/с" else String.format(java.util.Locale.US, "%.1f МБ/с", kb / 1024).replace('.', ',')
+    }
+
+    /** Main thread: the connected notification, with the server, the time and [text]. */
+    private fun notifyConnected(text: String) {
+        val since = connectedSince
+        if (since == 0L) return
+        val notification = notification(serverName.ifEmpty { "Orbit" }, text, since)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification)
+    }
+
+    private fun notification(title: String, text: String, since: Long = 0L): Notification {
         val open = PendingIntent.getActivity(
             this, 0,
             packageManager.getLaunchIntentForPackage(packageName),
@@ -252,14 +347,34 @@ class OrbitVpnService : VpnService() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
-        val notification = builder
+        builder
             .setSmallIcon(R.drawable.ic_stat_orbit)
-            .setContentTitle("Orbit")
+            .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.disconnect), stop).build())
-            .build()
+        if (since > 0) {
+            // «Другой сервер»: Orbit opens with the server list up
+            val servers = PendingIntent.getActivity(
+                this, 2,
+                Intent(this, MainActivity::class.java)
+                    .setAction(MainActivity.ACTION_SERVERS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            builder
+                .addAction(Notification.Action.Builder(null, getString(R.string.other_server), servers).build())
+                .setWhen(since)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+        }
+        return builder.build()
+    }
+
+    private fun foreground(text: String) {
+        val notification = notification("Orbit", text)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {

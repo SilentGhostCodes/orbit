@@ -4,7 +4,15 @@ import 'package:orbit/data/models.dart';
 
 /// What the panel says about a subscription in its response headers.
 class SubscriptionInfo {
-  const SubscriptionInfo({this.title, this.upload = 0, this.download = 0, this.total = 0, this.expire, this.updateHours});
+  const SubscriptionInfo({
+    this.title,
+    this.upload = 0,
+    this.download = 0,
+    this.total = 0,
+    this.expire,
+    this.updateHours,
+    this.supportUrl,
+  });
 
   final String? title;
   final int upload;
@@ -13,8 +21,11 @@ class SubscriptionInfo {
   final DateTime? expire;
   final int? updateHours;
 
+  /// `support-url`: an http(s) or t.me link to the service's support.
+  final String? supportUrl;
+
   /// `subscription-userinfo: upload=…; download=…; total=…; expire=…`, `profile-title` (plain or
-  /// `base64:…`) and `profile-update-interval` (hours).
+  /// `base64:…`), `profile-update-interval` (hours) and `support-url`.
   factory SubscriptionInfo.fromHeaders(Map<String, String> headers) {
     final h = {for (final e in headers.entries) e.key.toLowerCase(): e.value};
     final info = <String, int>{};
@@ -42,8 +53,20 @@ class SubscriptionInfo {
       // 0 and far-future dates mean "never"
       expire: expire == null || expire <= 0 || expire > 4102444800 ? null : DateTime.fromMillisecondsSinceEpoch(expire * 1000),
       updateHours: int.tryParse(h['profile-update-interval']?.trim() ?? ''),
+      supportUrl: _supportUrl(h['support-url']),
     );
   }
+}
+
+/// Only links a browser or Telegram can open; anything else from a header is dropped.
+String? _supportUrl(String? raw) {
+  final v = raw?.trim() ?? '';
+  final uri = Uri.tryParse(v);
+  if (uri == null || !uri.hasScheme) return null;
+  return switch (uri.scheme.toLowerCase()) {
+    'https' || 'http' || 'tg' => v,
+    _ => null,
+  };
 }
 
 const _proxyProtocols = {'vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria', 'wireguard', 'socks', 'http'};

@@ -2,7 +2,8 @@
 <resources>
     <string name="connecting">Подключение…</string>
     <string name="connecting_vk">Подключение через звонок ВК…</string>
-    <string name="connected_to">Подключено · %1$s</string>
+    <string name="connected">Подключено</string>
     <string name="disconnect">Отключить</string>
+    <string name="other_server">Другой сервер</string>
     <string name="no_permission">Android не дал разрешение на VPN</string>
 </resources>

@@ -259,7 +259,6 @@ Map<String, dynamic> vpnOptions(
   'apps': settings.apps.toList(),
   'dnsIp': settings.dnsChoice.ip,
   'server': serverName,
-  'autoConnect': settings.autoConnect,
   'notes': notes,
   if (qwdtt != null)
     'qwdtt': {

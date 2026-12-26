@@ -87,6 +87,23 @@ Orbit is written from scratch (not a fork). Flutter UI in `lib/`, the tunnel in 
 - Настройки → «Форматы подписок» (`FormatsPage`) lists what can be added; keep it and About's
   «Подписки» row in step when a format is added.
 
+- Interfaces (1.12.0): `OrbitSettings.uiStyle` — modern (default, `lib/ui/next/`), classic (`Shell`,
+  the old tabs, kept as it was) and newYear (the modern screens with `NextPalette.snowy` and the
+  winter art in `winter_home.dart`/`winter_bits.dart`, SVGs in `assets/winter/`). `AppHost` (above
+  both) owns the lifecycle: visibility, links, «Другой сервер» from the notification
+  (`serversRequestProvider`), autoconnect, refreshes; switching never touches the tunnel. The New
+  Year interface may go back by itself from 15 January (`newYearUntilHolidaysEnd`,
+  `styleBeforeNewYear`/`newYearSince`). Pickers in both Оформление pages (`InterfacePicker`).
+- Autoconnect is only «При открытии приложения» (at launch, if disconnected): no BootReceiver.
+- The VPN notification shows speed every 3 s while the screen is on, with Отключить and «Другой
+  сервер». The service writes `last_connections.json` (logdir) per server for the details sheet.
+- Errors in plain words: `explainError` (`lib/util/errors.dart`); logs parsed by `log_lines.dart`.
+- Update check (Настройки, by hand only): GitHub releases, tags `v<version>-build<N>`; a build whose
+  own release is a pre-release is offered pre-releases too (`newestRelease`).
+- Subscriptions keep `support-url` and a dot colour index; favourites and order per subscription
+  live in settings. Pure logic of the new UI is tested in `test/next_logic_test.dart`; screens in
+  `test/next_preview_test.dart` (goldens in `test/goldens/next/`, both palettes).
+
 ## Planned
 - Apply the user's design edits once they send them (from design/Orbit_дизайн.pdf).
 - Own encrypted links (orbit://crypt…, our key pair): postponed by the user; only if they bring it up.

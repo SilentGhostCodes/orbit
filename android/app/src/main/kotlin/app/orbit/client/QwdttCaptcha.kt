@@ -93,7 +93,7 @@ object QwdttCaptcha {
         val n = builder
             .setSmallIcon(R.drawable.ic_stat_orbit)
             .setContentTitle("ВК просит капчу")
-            .setContentText("Нажми, чтобы подтвердить — иначе qWDTT не подключится")
+            .setContentText("Нажмите, чтобы подтвердить — иначе qWDTT не подключится")
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_CALL)
@@ -120,7 +120,7 @@ class CaptchaActivity : Activity() {
             return
         }
         val title = TextView(this).apply {
-            text = "Подтверди, что ты не робот"
+            text = "Подтвердите, что вы не робот"
             setTextColor(Color.parseColor("#F2F2F0"))
             textSize = 17f
             setPadding(48, 48, 48, 8)

@@ -10,7 +10,8 @@ import 'package:orbit/data/settings.dart';
 import 'package:orbit/data/subscription_repo.dart';
 import 'package:orbit/state/providers.dart';
 import 'package:orbit/theme/orbit_theme.dart';
-import 'package:orbit/ui/shell.dart';
+import 'package:orbit/ui/app_host.dart';
+import 'package:orbit/ui/next/palette.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -74,14 +75,16 @@ class _OrbitAppState extends ConsumerState<OrbitApp> {
         if (mounted) (context as Element).visitChildren(rebuild);
       });
     }
-    final theme = orbitTheme();
+    final winter = ref.watch(settingsProvider.select((s) => s.uiStyle == UiStyle.newYear));
+    final theme = orbitTheme().copyWith(extensions: [if (winter) NextPalette.snowy else NextPalette.normal]);
     return MaterialApp(
       title: 'Orbit',
       debugShowCheckedModeBanner: false,
       theme: theme,
       darkTheme: theme,
       themeMode: ThemeMode.dark,
-      home: const Shell(),
+      themeAnimationDuration: const Duration(milliseconds: 300),
+      home: const AppHost(),
     );
   }
 }

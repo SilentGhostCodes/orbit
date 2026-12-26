@@ -70,12 +70,9 @@ class SettingsPage extends ConsumerWidget {
             ),
             OrbitSwitchTile(
               title: 'Автоподключение',
-              subtitle: 'При запуске приложения и телефона',
+              subtitle: 'При открытии приложения',
               value: s.autoConnect,
-              onChanged: (v) async {
-                await notifier.change((s) => s.copyWith(autoConnect: v));
-                await Native.setAutoConnect(v);
-              },
+              onChanged: (v) => notifier.change((s) => s.copyWith(autoConnect: v)),
             ),
             OrbitSwitchTile(
               title: 'Kill Switch',

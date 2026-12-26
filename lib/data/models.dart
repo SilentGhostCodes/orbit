@@ -93,6 +93,8 @@ class Subscription {
     this.updateHours = 12,
     this.client = PanelClient.orbit,
     this.retryClients = false,
+    this.supportUrl,
+    this.color = 0,
   });
 
   final String id;
@@ -121,6 +123,13 @@ class Subscription {
   /// subscriptions from Happ and INCY links; plain links stay strictly with [client].
   final bool retryClients;
 
+  /// The panel's `support-url` header: where the subscription's service answers.
+  final String? supportUrl;
+
+  /// Its dot's colour, fixed when it was added: an index into the accent and then
+  /// amber, sky, lavender, fuchsia (see the new interface's subscription cards).
+  final int color;
+
   int get used => upload + download;
 
   bool get needsUpdate =>
@@ -139,6 +148,9 @@ class Subscription {
     int? updateHours,
     PanelClient? client,
     bool? retryClients,
+    String? supportUrl,
+    bool clearSupportUrl = false,
+    int? color,
   }) => Subscription(
     id: id,
     url: url,
@@ -153,6 +165,8 @@ class Subscription {
     updateHours: updateHours ?? this.updateHours,
     client: client ?? this.client,
     retryClients: retryClients ?? this.retryClients,
+    supportUrl: clearSupportUrl ? null : (supportUrl ?? this.supportUrl),
+    color: color ?? this.color,
   );
 
   Map<String, dynamic> toJson() => {
@@ -169,6 +183,8 @@ class Subscription {
     'updateHours': updateHours,
     'client': client.name,
     'retryClients': retryClients,
+    if (supportUrl != null) 'supportUrl': supportUrl,
+    'color': color,
   };
 
   factory Subscription.fromJson(Map<String, dynamic> json) => Subscription(
@@ -185,5 +201,8 @@ class Subscription {
     updateHours: json['updateHours'] as int? ?? 12,
     client: PanelClient.fromName(json['client']),
     retryClients: json['retryClients'] as bool? ?? false,
+    supportUrl: json['supportUrl'] as String?,
+    // -1: saved before 1.12, given one by its place in the list on load
+    color: (json['color'] as num?)?.toInt() ?? -1,
   );
 }

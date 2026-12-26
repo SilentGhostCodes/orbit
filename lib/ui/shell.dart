@@ -1,29 +1,13 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:orbit/core/deep_links.dart';
-import 'package:orbit/core/native.dart';
 import 'package:orbit/state/providers.dart';
 import 'package:orbit/theme/orbit_theme.dart';
 import 'package:orbit/ui/home_page.dart';
 import 'package:orbit/ui/servers_page.dart';
 import 'package:orbit/ui/settings_page.dart';
-import 'package:orbit/ui/subscription_sheets.dart';
 
 final tabProvider = NotifierProvider<TabNotifier, int>(TabNotifier.new);
-
-/// Whether Orbit is on screen. Anything that ticks on its own (the connection timer) stops while it
-/// is not, so the app does not wake the phone in the background.
-final appVisibleProvider = NotifierProvider<AppVisibleNotifier, bool>(AppVisibleNotifier.new);
-
-class AppVisibleNotifier extends Notifier<bool> {
-  @override
-  bool build() => true;
-
-  void set(bool visible) => state = visible;
-}
 
 class TabNotifier extends Notifier<int> {
   @override
@@ -40,70 +24,14 @@ class Shell extends ConsumerStatefulWidget {
   ConsumerState<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
+class _ShellState extends ConsumerState<Shell> {
   static const _tabs = [
     (icon: Icons.shield_outlined, selected: Icons.shield_rounded, label: 'Главная'),
     (icon: Icons.language_rounded, selected: Icons.language_rounded, label: 'Серверы'),
     (icon: Icons.tune_rounded, selected: Icons.tune_rounded, label: 'Настройки'),
   ];
 
-  /// happ:// and incy:// links arriving while Orbit is open.
-  StreamSubscription<void>? _links;
-  var _openingLink = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onLaunch());
-    _links = DeepLinks.available.listen((_) => _openLink());
-  }
-
-  @override
-  void dispose() {
-    _links?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final visible = state == AppLifecycleState.resumed;
-    ref.read(appVisibleProvider.notifier).set(visible);
-    if (visible) {
-      ref.invalidate(vkAccountProvider);
-      // Subscriptions are updated only here (on opening Orbit), at launch and by hand: never on a
-      // timer, in the background or while the app just stays open, and never with a reconnect.
-      ref.read(subscriptionsProvider.notifier).refreshAll(onlyDue: true);
-    }
-  }
-
-  /// Opens a waiting happ:// or incy:// link as a new subscription, adding it straight away.
-  Future<void> _openLink() async {
-    if (_openingLink) return; // the one being opened takes any newer link after it
-    _openingLink = true;
-    try {
-      while (true) {
-        final link = await DeepLinks.take();
-        if (link == null || !mounted) break;
-        ref.read(tabProvider.notifier).go(0);
-        await showAddSubscriptionSheet(context, initial: link, submit: true);
-      }
-    } finally {
-      _openingLink = false;
-    }
-  }
-
-  Future<void> _onLaunch() async {
-    // opened from «Открыть в приложении»: the link first, auto-connect waits for nothing
-    unawaited(_openLink());
-    final status = await Native.status();
-    if (!mounted) return;
-    if (ref.read(settingsProvider).autoConnect && status.state == VpnState.disconnected) {
-      await ref.read(connectionProvider.notifier).connect();
-    }
-    await ref.read(subscriptionsProvider.notifier).refreshAll(onlyDue: true);
-  }
+  // Links, auto-connect and subscription updates on opening live in AppHost, for every interface.
 
   @override
   Widget build(BuildContext context) {

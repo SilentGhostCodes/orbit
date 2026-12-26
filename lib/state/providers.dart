@@ -49,6 +49,17 @@ class Boot {
 
 final bootProvider = Provider<Boot>((ref) => throw UnimplementedError('overridden in main'));
 
+/// Whether Orbit is on screen. Anything that ticks on its own (the connection timer, the speed)
+/// stops while it is not, so the app does not wake the phone in the background.
+final appVisibleProvider = NotifierProvider<AppVisibleNotifier, bool>(AppVisibleNotifier.new);
+
+class AppVisibleNotifier extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void set(bool visible) => state = visible;
+}
+
 // --- settings ---
 
 final settingsProvider = NotifierProvider<SettingsNotifier, OrbitSettings>(SettingsNotifier.new);
@@ -91,7 +102,9 @@ class UpdatingNotifier extends Notifier<Set<String>> {
 
 class SubscriptionsNotifier extends Notifier<List<Subscription>> {
   @override
-  List<Subscription> build() => ref.read(bootProvider).subscriptions;
+  List<Subscription> build() => [
+    for (final (i, s) in ref.read(bootProvider).subscriptions.indexed) s.color < 0 ? s.copyWith(color: i % 5) : s,
+  ];
 
   SubscriptionRepo get _repo => SubscriptionRepo(ref.read(bootProvider).userAgent, device: ref.read(bootProvider).device);
 
@@ -134,6 +147,7 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
         servers: dedupeNames([for (final p in qwdtt.profiles) p.toServer()]),
         updatedAt: DateTime.now(),
         autoUpdate: false,
+        color: _nextColor(),
       );
     } else if (text.startsWith('http://') || text.startsWith('https://')) {
       final existing = state.where((s) => s.url == text).firstOrNull;
@@ -162,6 +176,8 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
         updateHours: updateHours,
         client: r.client,
         retryClients: r.retry,
+        supportUrl: r.info.supportUrl,
+        color: _nextColor(),
       );
     } else {
       sub = Subscription(
@@ -170,6 +186,7 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
         servers: await SubscriptionRepo.parseBody(text),
         updatedAt: DateTime.now(),
         autoUpdate: false,
+        color: _nextColor(),
       );
     }
     await _store([...state, sub]);
@@ -177,6 +194,9 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
     await ref.read(settingsProvider.notifier).change((s) => s.copyWith(activeSubscription: sub.id));
     return sub;
   }
+
+  /// The first subscription takes the accent, the next ones the other colours in turn.
+  int _nextColor() => state.isEmpty ? 0 : (state.last.color + 1) % 5;
 
   Future<void> refresh(String id) async {
     final sub = state.where((s) => s.id == id).firstOrNull;
@@ -199,6 +219,8 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
               expire: r.info.expire,
               clearExpire: r.info.expire == null,
               client: r.client,
+              supportUrl: r.info.supportUrl,
+              clearSupportUrl: r.info.supportUrl == null,
             )
           else
             s,

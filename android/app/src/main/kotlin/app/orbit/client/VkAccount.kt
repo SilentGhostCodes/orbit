@@ -46,7 +46,7 @@ object VkAccount {
         fun toJson(): JSONObject = JSONObject().put("u", user).put("p", pass).put("urls", JSONArray(urls))
     }
 
-    class NoSessionException : IllegalStateException("Войди в аккаунт ВК: Настройки → qWDTT → Вход в ВК")
+    class NoSessionException : IllegalStateException("Войдите в аккаунт ВК: Настройки → qWDTT → Вход в ВК")
 
     private const val CHANNEL = "orbit_vk"
     private const val NOTIFICATION = 3
@@ -207,7 +207,7 @@ object VkAccount {
             visibleLatch = latch
             visibleResult = null
         }
-        prompt(ctx, "join", "ВК: подтверди вход в звонок", "Нажми — без этого qWDTT не подключится", VkActivity.joinIntent(ctx))
+        prompt(ctx, "join", "ВК: подтвердите вход в звонок", "Нажмите — без этого qWDTT не подключится", VkActivity.joinIntent(ctx))
         try {
             latch.await(VISIBLE_JOIN_MS, TimeUnit.MILLISECONDS)
             return synchronized(visibleLock) { visibleResult }
@@ -397,9 +397,9 @@ class VkActivity : Activity() {
         }
         val hint = TextView(this).apply {
             text = if (mode == MODE_JOIN) {
-                "Если ВК спросит — нажми «Присоединиться». Окно закроется само"
+                "Если ВК спросит — нажмите «Присоединиться». Окно закроется само"
             } else {
-                "qWDTT берёт доступ к звонкам из твоего аккаунта. Пароль видит только ВК"
+                "qWDTT берёт доступ к звонкам из вашего аккаунта. Пароль видит только ВК"
             }
             setTextColor(Color.parseColor("#8E8F94"))
             textSize = 13f

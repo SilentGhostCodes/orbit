@@ -35,6 +35,51 @@ enum PowerButtonStyle {
   };
 }
 
+/// The whole interface, picked under Оформление: changes at once, the tunnel is not touched.
+enum UiStyle {
+  /// One screen with a sheet of servers.
+  modern,
+
+  /// Three tabs, as Orbit looked before 1.12.
+  classic,
+
+  /// The modern screens in winter colours, with a garland and a little house.
+  newYear;
+
+  String get label => switch (this) {
+    modern => 'Новый',
+    classic => 'Классический',
+    newYear => 'Новогодний',
+  };
+
+  String get hint => switch (this) {
+    modern => 'Один экран',
+    classic => 'Как раньше',
+    newYear => 'Огни и снег',
+  };
+}
+
+/// How the server list is sorted.
+enum ServerOrder {
+  ping('по пингу'),
+  subscription('как в подписке');
+
+  const ServerOrder(this.label);
+
+  final String label;
+}
+
+/// The New Year interface's garland colours.
+enum GarlandColors {
+  warm('Тёплая'),
+  multi('Цветная'),
+  accent('В цвет Orbit');
+
+  const GarlandColors(this.label);
+
+  final String label;
+}
+
 /// How servers are pinged, under Пинг.
 enum PingType {
   /// An HTTP GET of the test URL through the server.
@@ -171,7 +216,7 @@ enum QwdttCaptcha {
   auto('auto', 'Авто', 'Сначала автоматически, потом окно'),
 
   /// VK's window at once: slower to start, but nothing guessed.
-  window('wv', 'Сразу окно', 'Решаешь сам, без попыток автоматики'),
+  window('wv', 'Сразу окно', 'Решаете сами, без попыток автоматики'),
 
   /// Only qWDTT's solver: no window ever, a connection may fail instead.
   silent('rjs', 'Только автоматически', 'Окно не появится; если не вышло — ошибка');
@@ -209,11 +254,20 @@ class OrbitSettings {
     this.qwdttVkAccount = false,
     this.qwdttWorkers = 0,
     this.qwdttCaptcha = 'auto',
+    this.uiStyle = UiStyle.modern,
+    this.styleBeforeNewYear = UiStyle.modern,
+    this.favorites = const {},
+    this.serverOrder = ServerOrder.ping,
+    this.garland = GarlandColors.warm,
+    this.snow = true,
+    this.newYearUntilHolidaysEnd = true,
+    this.newYearSince = 0,
   });
 
   final RoutingMode routing;
   final String dns;
   final bool fragment;
+  /// Connect when Orbit is opened (not when the phone starts).
   final bool autoConnect;
 
   /// What the user set the Kill Switch row to; Android does the blocking itself.
@@ -258,6 +312,41 @@ class OrbitSettings {
   /// [QwdttCaptcha] id.
   final String qwdttCaptcha;
 
+  final UiStyle uiStyle;
+
+  /// Switches the interface, remembering what the New Year one goes back to and since when it is on.
+  OrbitSettings withStyle(UiStyle style, {DateTime? now}) {
+    if (style == uiStyle) return this;
+    if (style == UiStyle.newYear) {
+      return copyWith(
+        uiStyle: style,
+        styleBeforeNewYear: uiStyle,
+        newYearSince: (now ?? DateTime.now()).millisecondsSinceEpoch,
+      );
+    }
+    return copyWith(uiStyle: style, newYearSince: 0);
+  }
+
+  /// What [UiStyle.newYear] goes back to after the holidays.
+  final UiStyle styleBeforeNewYear;
+
+  /// Starred server names per subscription id.
+  final Map<String, List<String>> favorites;
+
+  final ServerOrder serverOrder;
+  final GarlandColors garland;
+
+  /// Snow falls on the New Year screen while the VPN is on.
+  final bool snow;
+
+  /// «Убрать после праздников»: from 15 January the New Year interface gives way to the previous one.
+  final bool newYearUntilHolidaysEnd;
+
+  /// When the New Year interface was switched on, ms since epoch; 0 when it is not on.
+  final int newYearSince;
+
+  bool isFavorite(String subscriptionId, String server) => favorites[subscriptionId]?.contains(server) ?? false;
+
   /// The fragmentation to apply, or null when it is off.
   Fragment? get fragmentOptions => fragment ? fragmentSettings : null;
 
@@ -287,6 +376,14 @@ class OrbitSettings {
     bool? qwdttVkAccount,
     int? qwdttWorkers,
     String? qwdttCaptcha,
+    UiStyle? uiStyle,
+    UiStyle? styleBeforeNewYear,
+    Map<String, List<String>>? favorites,
+    ServerOrder? serverOrder,
+    GarlandColors? garland,
+    bool? snow,
+    bool? newYearUntilHolidaysEnd,
+    int? newYearSince,
   }) => OrbitSettings(
     routing: routing ?? this.routing,
     dns: dns ?? this.dns,
@@ -310,6 +407,14 @@ class OrbitSettings {
     qwdttVkAccount: qwdttVkAccount ?? this.qwdttVkAccount,
     qwdttWorkers: qwdttWorkers ?? this.qwdttWorkers,
     qwdttCaptcha: qwdttCaptcha ?? this.qwdttCaptcha,
+    uiStyle: uiStyle ?? this.uiStyle,
+    styleBeforeNewYear: styleBeforeNewYear ?? this.styleBeforeNewYear,
+    favorites: favorites ?? this.favorites,
+    serverOrder: serverOrder ?? this.serverOrder,
+    garland: garland ?? this.garland,
+    snow: snow ?? this.snow,
+    newYearUntilHolidaysEnd: newYearUntilHolidaysEnd ?? this.newYearUntilHolidaysEnd,
+    newYearSince: newYearSince ?? this.newYearSince,
   );
 
   Map<String, dynamic> toJson() => {
@@ -335,6 +440,14 @@ class OrbitSettings {
     'qwdttVkAccount': qwdttVkAccount,
     'qwdttWorkers': qwdttWorkers,
     'qwdttCaptcha': qwdttCaptcha,
+    'uiStyle': uiStyle.name,
+    'styleBeforeNewYear': styleBeforeNewYear.name,
+    'favorites': favorites,
+    'serverOrder': serverOrder.name,
+    'garland': garland.name,
+    'snow': snow,
+    'newYearUntilHolidaysEnd': newYearUntilHolidaysEnd,
+    'newYearSince': newYearSince,
   };
 
   factory OrbitSettings.fromJson(Map<String, dynamic> j) => OrbitSettings(
@@ -360,6 +473,18 @@ class OrbitSettings {
     qwdttVkAccount: j['qwdttVkAccount'] as bool? ?? false,
     qwdttWorkers: ((j['qwdttWorkers'] as num?)?.toInt() ?? 0).clamp(0, 108),
     qwdttCaptcha: QwdttCaptcha.byId(j['qwdttCaptcha'] as String?).id,
+    // missing in settings saved before 1.12: everyone gets the new interface
+    uiStyle: UiStyle.values.asNameMap()[j['uiStyle']] ?? UiStyle.modern,
+    styleBeforeNewYear: UiStyle.values.asNameMap()[j['styleBeforeNewYear']] ?? UiStyle.modern,
+    favorites: {
+      for (final e in (j['favorites'] as Map? ?? const {}).entries)
+        if (e.value is List) '${e.key}': [for (final n in e.value as List) '$n'],
+    },
+    serverOrder: ServerOrder.values.asNameMap()[j['serverOrder']] ?? ServerOrder.ping,
+    garland: GarlandColors.values.asNameMap()[j['garland']] ?? GarlandColors.warm,
+    snow: j['snow'] as bool? ?? true,
+    newYearUntilHolidaysEnd: j['newYearUntilHolidaysEnd'] as bool? ?? true,
+    newYearSince: (j['newYearSince'] as num?)?.toInt() ?? 0,
   );
 
   static const _key = 'orbit_settings';

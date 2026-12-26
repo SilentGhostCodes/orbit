@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:orbit/data/settings.dart';
 import 'package:orbit/state/providers.dart';
 import 'package:orbit/theme/orbit_theme.dart';
+import 'package:orbit/ui/next/settings.dart';
 import 'package:orbit/widgets/orbit_button.dart';
 import 'package:orbit/widgets/orbit_widgets.dart';
 import 'package:orbit/widgets/power_button.dart';
@@ -21,6 +22,14 @@ class AppearancePage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         children: [
+          const SectionLabel('Интерфейс'),
+          const SizedBox(height: 10),
+          InterfacePicker(
+            current: ref.watch(settingsProvider.select((s) => s.uiStyle)),
+            onPick: (style) => applyUiStyle(context, ref, style),
+          ),
+          const SizedBox(height: 8),
+          Text('Меняется сразу. Подключение и подписки не трогаются.', style: OrbitText.caption),
           const SectionLabel('Цвет'),
           const SizedBox(height: 10),
           Wrap(

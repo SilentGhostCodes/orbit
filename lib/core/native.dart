@@ -58,9 +58,6 @@ abstract class Native {
 
   static Future<void> stop() => _channel.invokeMethod('stop');
 
-  /// Whether the tunnel comes up after a reboot; read by the boot receiver.
-  static Future<void> setAutoConnect(bool on) => _channel.invokeMethod('setAutoConnect', {'on': on});
-
   static Future<VpnStatus> status() async =>
       VpnStatus.fromMap(await _channel.invokeMethod<Map<dynamic, dynamic>>('status') ?? const {});
 
@@ -98,6 +95,22 @@ abstract class Native {
   /// Android version and phone model, for the subscription's device headers.
   static Future<Map<String, String>> deviceInfo() async =>
       (await _channel.invokeMapMethod<String, String>('deviceInfo')) ?? const {};
+
+  /// Bytes received and sent by Orbit's uid so far (the VPN process's sockets included); null
+  /// where Android does not count them.
+  static Future<({int rx, int tx})?> traffic() async {
+    final m = await _channel.invokeMapMethod<String, Object?>('traffic');
+    final rx = (m?['rx'] as num?)?.toInt() ?? -1;
+    final tx = (m?['tx'] as num?)?.toInt() ?? -1;
+    return rx < 0 || tx < 0 ? null : (rx: rx, tx: tx);
+  }
+
+  /// Android's «Поделиться» window with [text].
+  static Future<bool> share(String text, {String? subject}) async =>
+      await _channel.invokeMethod<bool>('share', {'text': text, 'subject': ?subject}) ?? false;
+
+  /// Opens [url] in the browser (or the app it belongs to, like Telegram).
+  static Future<bool> openUrl(String url) async => await _channel.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
 
   static Future<void> openVpnSettings() => _channel.invokeMethod('openVpnSettings');
 
