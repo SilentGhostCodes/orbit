@@ -9,6 +9,7 @@ import 'package:orbit/core/xray_config.dart';
 import 'package:orbit/data/device.dart';
 import 'package:orbit/data/models.dart';
 import 'package:orbit/data/panel_client.dart';
+import 'package:orbit/data/naive.dart';
 import 'package:orbit/data/qwdtt.dart';
 import 'package:orbit/data/settings.dart';
 import 'package:orbit/data/subscription_parser.dart';
@@ -357,9 +358,12 @@ class PingsNotifier extends Notifier<Pings> {
     for (var i = 0; i < sub.servers.length; i += LibXray.pingBatchSize) {
       final batch = sub.servers.skip(i).take(LibXray.pingBatchSize).toList();
       List<int?> delays;
+      NaivePorts? naive;
       try {
+        // NaiveProxy servers answer through naive, started for as long as the ping takes
+        naive = await _startNaive(batch);
         delays = await LibXray.ping(
-          [for (final s in batch) pingConfig(s, fragment: settings.fragmentOptions)],
+          [for (final s in batch) pingConfig(s, fragment: settings.fragmentOptions, naive: naive?.ports[s.name])],
           timeoutSeconds: settings.pingTimeout,
           url: settings.pingUrl,
           method: settings.pingType == PingType.proxyHead ? 'HEAD' : 'GET',
@@ -368,10 +372,22 @@ class PingsNotifier extends Notifier<Pings> {
       } on Object catch (e) {
         delays = const [];
         error = e.toString();
+      } finally {
+        if (naive != null) unawaited(Native.stopNaive(naive.id));
       }
       publish({for (final (j, s) in batch.indexed) s.name: j < delays.length ? delays[j] : null});
     }
     return result;
+  }
+
+  Future<NaivePorts?> _startNaive(List<Server> batch) async {
+    final servers = {for (final s in batch) s.name: ?NaiveServer.settingsOf(s)};
+    if (servers.isEmpty) return null;
+    try {
+      return await Native.startNaive(servers);
+    } on Object {
+      return null; // «нет ответа» for these, the others are pinged
+    }
   }
 }
 
@@ -465,6 +481,7 @@ class ConnectionController extends Notifier<ConnectionUi> {
           serverName: server.name,
           notes: notes,
           qwdtt: QwdttProfile.of(server),
+          naive: NaiveServer.settingsOf(server),
           deviceId: boot.device?.hwid,
         ),
         fallback: panelRouting

@@ -127,6 +127,12 @@ void main() {
     });
   });
 
+  test('the chart does not make a mountain of background traffic', () {
+    expect(chartMax(const [], const []), 64 * 1024);
+    expect(chartMax(const [300, 0], const [900]), 64 * 1024);
+    expect(chartMax(const [5e6], const [900]), 5e6);
+  });
+
   group('logs', () {
     test('xray and service lines', () {
       final x = parseLogLine('2026/12/26 14:41:09.123456 [Error] proxy/vless: reality verification failed');

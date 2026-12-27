@@ -161,8 +161,68 @@ jobs:
           path: qwdtt-out
           retention-days: 1
 
+  # NaiveProxy's client, github.com/klzgrad/naiveproxy at core/NAIVE_VERSION: the project's own
+  # release builds for Android, taken out of its plugin APKs (building Chromium's network code here
+  # would take hours). Checked against core/NAIVE_SHA256. Orbit's VPN service runs it as a separate
+  # program (BSD-3-Clause, assets/licenses/naiveproxy.txt).
+  naive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cached NaiveProxy
+        id: cache
+        uses: actions/cache@v5
+        with:
+          path: naive-dl
+          key: naive-${{ hashFiles('core/NAIVE_VERSION') }}
+
+      - name: Download NaiveProxy
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          v=$(cat core/NAIVE_VERSION)
+          base=https://github.com/klzgrad/naiveproxy/releases/download/$v
+          mkdir -p naive-dl
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            curl -fsSL --retry 4 -o "naive-dl/$abi.apk" "$base/naiveproxy-plugin-$v-$abi.apk"
+          done
+          curl -fsSL --retry 4 -o naive-dl/linux.tar.xz "$base/naiveproxy-$v-linux-x64.tar.xz"
+
+      - name: Check and unpack
+        run: |
+          set -e
+          sums=$(cd naive-dl && sha256sum *.apk linux.tar.xz)
+          if ! diff <(echo "$sums") core/NAIVE_SHA256; then
+            echo "::error title=NaiveProxy sha256::${sums//$'\n'/%0A}"
+            exit 1
+          fi
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "naive-out/$abi"
+            unzip -p "naive-dl/$abi.apk" "lib/$abi/libnaive.so" > "naive-out/$abi/libnaive.so"
+          done
+          mkdir naive-linux && tar -xJf naive-dl/linux.tar.xz -C naive-linux --strip-components=1
+          ls -laR naive-out
+
+      # the same program on Linux, set up the way NaiveTunnel.kt does, against a small HTTP/2 proxy
+      - name: Smoke test
+        run: |
+          set -o pipefail
+          pip install --quiet h2
+          if ! python3 tool/naive_smoke.py naive-linux/naive 2>&1 | tee smoke.log; then
+            msg=$(tail -n 60 smoke.log | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}')
+            echo "::error title=NaiveProxy smoke test::${msg}"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: naive-android
+          path: naive-out
+          retention-days: 1
+
   apk:
-    needs: [core, qwdtt]
+    needs: [core, qwdtt, naive]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -200,6 +260,11 @@ jobs:
           name: qwdtt-android
           path: android/app/src/main/jniLibs
 
+      - uses: actions/download-artifact@v5
+        with:
+          name: naive-android
+          path: android/app/src/main/jniLibs
+
       # Fresh geo lists for the subscription's routing, trimmed to what fits in an APK.
       - uses: actions/setup-go@v5
         with:
@@ -228,7 +293,7 @@ jobs:
             grep -E ' • ' analyze.txt | head -20 | while IFS= read -r line; do echo "::error title=flutter analyze::$line"; done
             exit 1
           fi
-          flutter test test/parser_test.dart test/ping_test.dart test/emit_configs_test.dart test/incy_link_test.dart test/happ_link_test.dart test/wrapped_link_test.dart test/panel_client_test.dart test/qwdtt_test.dart test/next_logic_test.dart
+          flutter test test/parser_test.dart test/ping_test.dart test/emit_configs_test.dart test/incy_link_test.dart test/happ_link_test.dart test/wrapped_link_test.dart test/panel_client_test.dart test/qwdtt_test.dart test/naive_test.dart test/next_logic_test.dart
           flutter test test/next_flow_test.dart
 
       # Without these secrets every build is signed with a throwaway debug key, and installing one

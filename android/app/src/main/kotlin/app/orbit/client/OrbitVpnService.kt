@@ -20,6 +20,7 @@ import android.os.PowerManager
 import android.os.Process
 import libXray.DialerController
 import libXray.LibXray
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
@@ -79,6 +80,9 @@ class OrbitVpnService : VpnService() {
     /** qWDTT's client, while the server is a qWDTT profile; stopped from any thread. */
     @Volatile private var qwdtt: QwdttTunnel? = null
 
+    /** naive, while the server is a NaiveProxy one; stopped from any thread. */
+    @Volatile private var naive: NaiveTunnel? = null
+
     /** Bumped by every start request: a start a newer one replaced gives up quietly. */
     @Volatile private var generation = 0
 
@@ -111,7 +115,7 @@ class OrbitVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == VpnStore.ACTION_STOP) {
             // a qWDTT start may be waiting for VK (or the captcha) on the worker: cut it short
-            qwdtt?.stop()
+            stopHelpers()
             VpnStore.log(this, "отключение: кнопкой")
             worker.execute { stop(null) }
             return START_NOT_STICKY
@@ -120,7 +124,7 @@ class OrbitVpnService : VpnService() {
         foreground(getString(R.string.connecting))
         val mine = ++generation
         // a qWDTT start still waiting for VK would hold the worker: the new config wins
-        qwdtt?.stop()
+        stopHelpers()
         worker.execute { start(mine) }
         return START_STICKY
     }
@@ -152,6 +156,20 @@ class OrbitVpnService : VpnService() {
                 useQwdtt(config, settings)
                 fallbackConfig?.let { useQwdtt(it, settings) }
                 foreground(getString(R.string.connecting))
+            }
+
+            // NaiveProxy: naive runs next to Xray and listens on the phone, the proxy outbound goes
+            // there. Orbit is outside its own tunnel, so naive's sockets are too.
+            options.optJSONObject("naive")?.let { server ->
+                val tunnel = NaiveTunnel(this, listOf(server), "vpn")
+                naive = tunnel
+                val at = tunnel.start().first()
+                    ?: throw IllegalStateException("NaiveProxy: не нашёлся адрес сервера ${server.optString("host")}")
+                tunnel.onExit = { reason ->
+                    runCatching { worker.execute { if (naive === tunnel) stop(reason) } }
+                }
+                useNaive(config, at)
+                fallbackConfig?.let { useNaive(it, at) }
             }
 
             val fd = establish(options)
@@ -195,6 +213,25 @@ class OrbitVpnService : VpnService() {
                 o.put("protocol", "wireguard").put("settings", JSONObject(settings.toString()))
             }
         }
+    }
+
+    /** Points the NaiveProxy placeholder outbound (settings.orbitNaive, from Dart) at naive. */
+    private fun useNaive(config: JSONObject, at: NaiveTunnel.Local) {
+        val outbounds = config.optJSONArray("outbounds") ?: return
+        for (i in 0 until outbounds.length()) {
+            val o = outbounds.optJSONObject(i) ?: continue
+            if (o.optJSONObject("settings")?.optBoolean("orbitNaive") == true) {
+                val user = JSONObject().put("user", at.user).put("pass", at.pass)
+                val server = JSONObject().put("address", "127.0.0.1").put("port", at.port).put("users", JSONArray().put(user))
+                o.put("protocol", "socks").put("settings", JSONObject().put("servers", JSONArray().put(server)))
+            }
+        }
+    }
+
+    /** The programs beside Xray; from any thread, to cut short a start waiting for one. */
+    private fun stopHelpers() {
+        qwdtt?.stop()
+        naive?.stop()
     }
 
     /** Starts Xray on [config] with the tunnel's [fd]; the error, or null once it runs. */
@@ -269,6 +306,11 @@ class OrbitVpnService : VpnService() {
             it.onExit = null
             it.stop()
         }
+        naive?.let {
+            naive = null
+            it.onExit = null
+            it.stop()
+        }
         running = false
     }
 
@@ -286,14 +328,14 @@ class OrbitVpnService : VpnService() {
     override fun onRevoke() {
         // another VPN took over, or the user turned Orbit off in Android's settings
         VpnStore.log(this, "отключение: VPN забрало другое приложение или его выключили в настройках Android")
-        qwdtt?.stop()
+        stopHelpers()
         worker.execute { stop(null) }
     }
 
     override fun onDestroy() {
         endSpeed()
         runCatching { unregisterReceiver(screenReceiver) }
-        qwdtt?.stop()
+        stopHelpers()
         if (running) {
             stopCore()
             runCatching { tun?.close() }

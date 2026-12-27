@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:orbit/data/naive.dart';
 
 /// What the VPN service reports. It runs in its own process (":vpn"), so this is all the app
 /// learns about it: a state, when it got there, and an error if it stopped on one.
@@ -43,6 +44,9 @@ class InstalledApp {
   final Uint8List? icon;
 }
 
+/// Naives started for a ping: where each server's listens, by the server's name.
+typedef NaivePorts = ({int id, Map<String, NaivePort> ports});
+
 /// The Kotlin side: VPN service control, libXray, installed apps.
 abstract class Native {
   static const _channel = MethodChannel('orbit/native');
@@ -78,6 +82,22 @@ abstract class Native {
     final delay = await _channel.invokeMethod<int>('icmpPing', {'host': host, 'timeout': timeoutSeconds});
     return delay == null || delay < 0 ? null : delay;
   }
+
+  /// Starts naive in the app's process for [servers] (by name, [NaiveServer.toJson]), for a ping;
+  /// those that could not be started are left out. [stopNaive] with the id ends it.
+  static Future<NaivePorts> startNaive(Map<String, Map<String, dynamic>> servers) async {
+    final m = await _channel.invokeMapMethod<String, Object?>('startNaive', {'servers': jsonEncode(servers)});
+    return (
+      id: (m?['id'] as num?)?.toInt() ?? 0,
+      ports: {
+        for (final e in (m?['ports'] as Map? ?? const {}).entries)
+          if (e.value case final Map<Object?, Object?> p)
+            '${e.key}': (port: (p['port']! as num).toInt(), user: '${p['user']}', pass: '${p['pass']}'),
+      },
+    );
+  }
+
+  static Future<void> stopNaive(int id) => _channel.invokeMethod('stopNaive', {'id': id});
 
   static Future<List<InstalledApp>> installedApps() async {
     final list = await _channel.invokeListMethod<Map<dynamic, dynamic>>('installedApps') ?? const [];

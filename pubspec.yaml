@@ -1,7 +1,7 @@
 name: orbit
 description: "Orbit — Android VPN client on Xray-core."
 publish_to: 'none'
-version: 1.12.1+1
+version: 1.13.0+1
 
 environment:
   sdk: ^3.10.4
@@ -32,6 +32,7 @@ flutter:
     - assets/happ/
     - assets/xray/
     - assets/winter/
+    - assets/licenses/
   fonts:
     - family: Manrope
       fonts:

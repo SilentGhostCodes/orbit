@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:orbit/data/models.dart';
+import 'package:orbit/data/naive.dart';
 import 'package:orbit/data/qwdtt.dart';
 import 'package:orbit/data/settings.dart';
 import 'package:orbit/util/format.dart';
@@ -35,8 +36,9 @@ Map<String, dynamic> _fragmentOutbound(Fragment f) => {
 /// The server's outbounds, with the fragment hop when [fragment] is given and the server has no
 /// chain of its own.
 List<Map<String, dynamic>> serverOutbounds(Server server, {required Fragment? fragment}) {
-  // qWDTT's WireGuard goes to its client on the phone, not to the internet: nothing to fragment
-  if (fragment == null || server.isQwdtt) return server.outbounds;
+  // qWDTT's WireGuard and NaiveProxy go to their programs on the phone, not to the internet:
+  // nothing to fragment
+  if (fragment == null || server.isQwdtt || server.isNaive) return server.outbounds;
   final proxy = Map<String, dynamic>.of(server.proxy);
   final stream = Map<String, dynamic>.of(proxy['streamSettings'] as Map<String, dynamic>? ?? const {});
   final sockopt = Map<String, dynamic>.of(stream['sockopt'] as Map<String, dynamic>? ?? const {});
@@ -56,7 +58,9 @@ const keepAliveInterval = 60;
 Map<String, dynamic> _withKeepAlive(Map<String, dynamic> outbound) {
   const skip = {'blackhole', 'dns', 'loopback'};
   final settings = outbound['settings'];
-  if (skip.contains(outbound['protocol']) || (settings is Map && settings['orbitQwdtt'] == true)) return outbound;
+  if (skip.contains(outbound['protocol'])) return outbound;
+  // to a program on the phone: no radio to spare
+  if (settings is Map && (settings['orbitQwdtt'] == true || settings['orbitNaive'] == true)) return outbound;
   final stream = Map<String, dynamic>.of(outbound['streamSettings'] as Map<String, dynamic>? ?? const {});
   final sockopt = Map<String, dynamic>.of(stream['sockopt'] as Map<String, dynamic>? ?? const {});
   sockopt.putIfAbsent('tcpKeepAliveIdle', () => keepAliveIdle);
@@ -65,9 +69,13 @@ Map<String, dynamic> _withKeepAlive(Map<String, dynamic> outbound) {
   return {...outbound, 'streamSettings': stream};
 }
 
-/// The config for pinging [server]: just its outbounds; libXray adds the rest.
-String pingConfig(Server server, {required Fragment? fragment}) =>
-    jsonEncode({'outbounds': serverOutbounds(server, fragment: fragment)});
+/// The config for pinging [server]: just its outbounds; libXray adds the rest. For a NaiveProxy
+/// server [naive] is where the naive started for the ping listens; without one, a closed port.
+String pingConfig(Server server, {required Fragment? fragment, NaivePort? naive}) => jsonEncode({
+  'outbounds': server.isNaive
+      ? [naiveOutbound(naive ?? (port: 1, user: '', pass: ''))]
+      : serverOutbounds(server, fragment: fragment),
+});
 
 /// The geosite:/geoip: codes the APK's lists have (assets/xray/*.txt, written in CI).
 class GeoCodes {
@@ -210,6 +218,8 @@ Map<String, dynamic> buildXrayConfig({
         ...ownRules,
         if (bypassRu) {'domain': ruDomains, 'outboundTag': 'orbit-direct'},
         if (bypassRu && ruCidrs.isNotEmpty) {'ip': ruCidrs, 'outboundTag': 'orbit-direct'},
+        // naive has no UDP: refused at once, so browsers go on over TCP instead of waiting for QUIC
+        if (server.isNaive) {'network': 'udp', 'outboundTag': 'orbit-block'},
         // everything else falls through to the first outbound, the server
       ],
     };
@@ -247,12 +257,14 @@ Map<String, dynamic> _ownDns(OrbitSettings settings) => {
 };
 
 /// What the VPN service needs besides the Xray config: per-app rules and the DNS to announce, and
-/// for a qWDTT server its profile ([qwdtt]), which the service starts qWDTT's client with.
+/// for a qWDTT server its profile ([qwdtt]), which the service starts qWDTT's client with; for a
+/// NaiveProxy one naive's settings ([naive]).
 Map<String, dynamic> vpnOptions(
   OrbitSettings settings, {
   required String serverName,
   List<String> notes = const [],
   QwdttProfile? qwdtt,
+  Map<String, dynamic>? naive,
   String? deviceId,
 }) => {
   'appsMode': settings.appsMode.name,
@@ -260,6 +272,7 @@ Map<String, dynamic> vpnOptions(
   'dnsIp': settings.dnsChoice.ip,
   'server': serverName,
   'notes': notes,
+  'naive': ?naive,
   if (qwdtt != null)
     'qwdtt': {
       ...qwdtt.toJson(),

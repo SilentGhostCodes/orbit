@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -93,6 +94,10 @@ class SpeedNotifier extends Notifier<SpeedState> {
   final mb = kb / 1024;
   return ((mb < 100 ? mb.toStringAsFixed(1) : mb.round().toString()).replaceAll('.', ','), 'МБ/с');
 }
+
+/// The speed at the top of the chart: the fastest of the minute, but at least 64 КБ/с, or a few
+/// bytes of background traffic would look like a download.
+double chartMax(List<double> down, List<double> up) => [...down, ...up].fold<double>(64 * 1024, math.max);
 
 // --- last connections ---
 
@@ -269,6 +274,9 @@ bool looksLikeSubscription(String text) {
     'incy://',
     'qwdtt://',
     'wdtt://',
+    'naive+https://',
+    'naive+quic://',
+    'naive://',
     'vless://',
     'vmess://',
     'trojan://',

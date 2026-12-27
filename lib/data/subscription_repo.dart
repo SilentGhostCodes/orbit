@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:orbit/core/libxray.dart';
 import 'package:orbit/data/device.dart';
 import 'package:orbit/data/models.dart';
+import 'package:orbit/data/naive.dart';
 import 'package:orbit/data/panel_client.dart';
 import 'package:orbit/data/qwdtt.dart';
 import 'package:orbit/data/subscription_parser.dart';
@@ -106,10 +107,51 @@ class SubscriptionRepo {
     final xray = parseXrayJson(body);
     if (xray != null) return dedupeNames(xray);
     try {
+      final naive = Naive.parseConfig(body);
+      if (naive != null) return dedupeNames([for (final n in naive) n.toServer()]);
+      final lines = Naive.linesWithNaive(body);
+      if (lines != null) return dedupeNames(await _mixedLinks(lines));
       return dedupeNames(serversFromLinkOutbounds(await LibXray.convertShareLinks(body.trim())));
+    } on NaiveException catch (e) {
+      throw SubscriptionException(e.message);
     } on LibXrayException {
       throw SubscriptionException('В подписке не нашлось серверов');
     }
+  }
+
+  /// Share links with NaiveProxy ones among them, which libXray does not know: the rest goes to it,
+  /// and the servers come out in the list's order where that can be told.
+  static Future<List<Server>> _mixedLinks(List<String> lines) async {
+    final naive = <int, Server>{};
+    final rest = <String>[];
+    NaiveException? broken;
+    for (final (i, line) in lines.indexed) {
+      if (!Naive.isLink(line)) {
+        if (line.contains('://')) rest.add(line);
+        continue;
+      }
+      try {
+        naive[i] = Naive.parseLink(line).toServer();
+      } on NaiveException catch (e) {
+        broken = e; // one bad link does not spoil the list
+      }
+    }
+    var others = const <Server>[];
+    if (rest.isNotEmpty) {
+      try {
+        others = serversFromLinkOutbounds(await LibXray.convertShareLinks(rest.join('\n')));
+      } on LibXrayException {
+        if (naive.isEmpty) rethrow;
+      }
+    }
+    if (naive.isEmpty && others.isEmpty && broken != null) throw broken;
+    // libXray skips what it cannot read: then nobody knows which line a server came from
+    if (others.length != rest.length) return [...naive.values, ...others];
+    final left = others.iterator;
+    return [
+      for (final (i, line) in lines.indexed)
+        if (naive[i] case final Server s) s else if (!Naive.isLink(line) && line.contains('://') && left.moveNext()) left.current,
+    ];
   }
 
   static const _timeout = Duration(seconds: 25);

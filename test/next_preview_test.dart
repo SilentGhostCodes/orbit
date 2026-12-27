@@ -201,7 +201,7 @@ Future<void> _shoot(
   );
   final edited = settings?.call(base) ?? base;
   final boot = Boot(
-    version: '1.12.1',
+    version: '1.13.0',
     build: '49',
     settings: winter ? edited.copyWith(uiStyle: UiStyle.newYear) : edited,
     subscriptions: list,

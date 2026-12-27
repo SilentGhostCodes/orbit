@@ -765,6 +765,9 @@ class _ServerDetails extends ConsumerWidget {
               style: endpoint == null || server.isQwdtt ? valueStyle : nm(13, p.text),
             ),
           ),
+          // they go over UDP, which naive does not carry
+          if (server.isNaive)
+            row('Звонки и игры', Text('могут не работать', style: ns(13.5, FontWeight.w600, p.warning))),
           row(
             'Маршрутизация',
             Text(
@@ -827,6 +830,7 @@ class _ServerDetails extends ConsumerWidget {
 /// «VLESS», «Reality», «TCP · Vision», «Finalmask»: what the outbound's settings say.
 List<String> protocolChips(Server s) {
   if (s.isQwdtt) return const ['qWDTT', 'WireGuard', 'звонки ВК'];
+  if (s.isNaive) return ['NaiveProxy', s.naiveQuic ? 'QUIC' : 'HTTP/2', 'как Chrome'];
   final proxy = s.proxy;
   final protocol = protocolLabel('${proxy['protocol'] ?? ''}').split(' ').first;
   final stream = proxy['streamSettings'] is Map ? proxy['streamSettings'] as Map : const {};

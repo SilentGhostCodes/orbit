@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/native.dart';
 import 'package:orbit/data/models.dart';
+import 'package:orbit/data/naive.dart';
 import 'package:orbit/data/qwdtt.dart';
 import 'package:orbit/data/settings.dart';
 import 'package:orbit/main.dart';
@@ -140,7 +141,7 @@ class Phone {
     m.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
     final list = subs ?? [_sub('s1', 'Основная')];
     final boot = Boot(
-      version: '1.12.1',
+      version: '1.13.0',
       build: '60',
       settings: (settings ?? const OrbitSettings()).copyWith(
         uiStyle: style,
@@ -348,6 +349,29 @@ void main() {
       await phone.settle();
       expect(find.text('Серверы'), findsNothing);
       expect(phone.container.read(settingsProvider).selectedServers['s1'], contains('Хельсинки'));
+    });
+
+    flow('a NaiveProxy server: list, details, choosing', (t, phone) async {
+      final sub = _sub('s1', 'Основная');
+      await phone.start(
+        style: style,
+        subs: [
+          sub.copyWith(
+            servers: [Naive.parseLink('naive+quic://u:p@nl.example.com#Утрехт').toServer(), ...sub.servers.take(2)],
+          ),
+        ],
+      );
+      await phone.tapText('Амстердам');
+      expect(find.text('NaiveProxy QUIC'), findsOneWidget);
+      await t.longPress(find.text('Утрехт'));
+      await phone.settle();
+      expect(find.text('nl.example.com:443'), findsOneWidget);
+      expect(find.text('могут не работать'), findsOneWidget);
+      await phone.back();
+      await phone.tapText('Утрехт');
+      await phone.settle();
+      expect(phone.container.read(settingsProvider).selectedServers['s1'], 'Утрехт');
+      expect(find.text('NaiveProxy QUIC'), findsOneWidget);
     });
 
     flow('hundreds of servers: only those on screen are built', (t, phone) async {

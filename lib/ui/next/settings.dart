@@ -301,7 +301,7 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
           icon: Icons.link_rounded,
           iconColor: _formatsColor,
           title: 'Форматы подписок',
-          subtitle: 'Ссылки, JSON, Happ, INCY, qWDTT',
+          subtitle: 'Ссылки, Happ, INCY, qWDTT, Naive',
           trailing: const _Badge('новое'),
           chevron: true,
           last: last,
@@ -1742,6 +1742,15 @@ class NFormatsPage extends StatelessWidget {
         examples: ['qwdtt://', 'wdtt://', 'JSON', 'подписка'],
         beta: true,
       ),
+      const SizedBox(height: 14),
+      const NGroupTitle('Маскировка под Chrome'),
+      const _FormatCard(
+        icon: Icons.public_rounded,
+        title: 'NaiveProxy',
+        subtitle: 'Со стороны выглядит как обычный Chrome',
+        examples: ['naive+https://', 'naive+quic://', 'JSON', 'подписка'],
+        beta: true,
+      ),
       const NGroup(
         title: 'Обычные',
         children: [
@@ -2145,11 +2154,16 @@ class NAboutPage extends ConsumerWidget {
         ),
         const NGroup(
           children: [
-            NRow(title: 'Протоколы', value: 'VLESS, VMess, Trojan, Shadowsocks, Hysteria2', valueLines: 3),
-            NRow(title: 'Подписки', value: 'Xray JSON, ссылки, base64, incy://, happ://, qWDTT', valueLines: 3),
+            NRow(title: 'Протоколы', value: 'VLESS, VMess, Trojan, Shadowsocks, Hysteria2, NaiveProxy', valueLines: 3),
+            NRow(title: 'Подписки', value: 'Xray JSON, ссылки, base64, incy://, happ://, qWDTT, NaiveProxy', valueLines: 3),
             NRow(
               title: 'qWDTT',
               subtitle: 'Клиент github.com/kostfuciy/qWDTT, GPL-3.0',
+              value: 'отдельная программа',
+            ),
+            NRow(
+              title: 'NaiveProxy',
+              subtitle: 'Клиент github.com/klzgrad/naiveproxy, BSD-3-Clause',
               value: 'отдельная программа',
               last: true,
             ),

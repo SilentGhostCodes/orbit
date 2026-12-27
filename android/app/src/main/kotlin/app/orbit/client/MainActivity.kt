@@ -34,6 +34,10 @@ class MainActivity : FlutterActivity() {
     private var receiverRegistered = false
     private var dnsServer: String? = null
 
+    /** Naives started for pings, by the id Dart stops them with. UI thread only. */
+    private val naives = mutableMapOf<Int, NaiveTunnel>()
+    private var naiveId = 0
+
     /** A happ:// or incy:// link Orbit was opened with, until Flutter takes it. UI thread only. */
     private var pendingLink: String? = null
     private var links: MethodChannel? = null
@@ -76,7 +80,7 @@ class MainActivity : FlutterActivity() {
     private fun linkOf(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_VIEW) return null
         val scheme = intent.data?.scheme?.lowercase() ?: return null
-        if (scheme !in setOf("happ", "incy", "qwdtt", "wdtt")) return null
+        if (scheme !in setOf("happ", "incy", "qwdtt", "wdtt", "naive+https", "naive+quic")) return null
         return intent.dataString?.takeIf { it.length <= 16384 }
     }
 
@@ -143,6 +147,34 @@ class MainActivity : FlutterActivity() {
                         }
                         runOnUiThread { result.success(response) }
                     }
+                }
+
+                // NaiveProxy servers are pinged through naive, running just for that
+                "startNaive" -> {
+                    val servers = JSONObject(call.argument<String>("servers")!!)
+                    val names = servers.keys().asSequence().toList()
+                    val id = ++naiveId
+                    val naive = NaiveTunnel(this, names.map { servers.getJSONObject(it) }, "ping$id", quiet = true)
+                    naives[id] = naive
+                    io.execute {
+                        val ports = runCatching {
+                            names.zip(naive.start()).mapNotNull { (name, at) ->
+                                at?.let { name to mapOf("port" to it.port, "user" to it.user, "pass" to it.pass) }
+                            }.toMap()
+                        }
+                        runOnUiThread {
+                            ports.onSuccess { result.success(mapOf("id" to id, "ports" to it)) }
+                                .onFailure {
+                                    naives.remove(id)?.stop()
+                                    result.error("naive", it.message, null)
+                                }
+                        }
+                    }
+                }
+
+                "stopNaive" -> {
+                    call.argument<Int>("id")?.let { naives.remove(it)?.stop() }
+                    result.success(null)
                 }
 
                 "icmpPing" -> {
@@ -264,6 +296,8 @@ class MainActivity : FlutterActivity() {
         links = null
         if (receiverRegistered) runCatching { unregisterReceiver(statusReceiver) }
         receiverRegistered = false
+        naives.values.forEach { it.stop() }
+        naives.clear()
         io.shutdown()
         super.onDestroy()
     }

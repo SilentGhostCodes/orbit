@@ -1079,7 +1079,8 @@ class _ConnectArea extends ConsumerWidget {
     // a taller card over the garland: a smaller ball, so the land stays in sight
     final natural = (1 - (555 - (height - rest)) / 520).clamp(.8, 1.0);
     final scale = natural * (1 - .164 * t);
-    final fit = ((room - edge - 31 - gap - statusHeight - 6) / (72 + 146)).clamp(.42, 1.0);
+    // at the speed the land comes up with the sheet: the status stays above the house's roof
+    final fit = ((room - edge - 31 - gap - statusHeight - 6 - 92 * t) / (72 + 146)).clamp(.42, 1.0);
     final k = math.min(scale, fit);
     final middle = edge + 72 * k;
     final radius = 73 * k;
@@ -1729,12 +1730,11 @@ class _SpeedPanelState extends ConsumerState<SpeedPanel> with SingleTickerProvid
 List<Offset> chartPoints(List<double> values, Size size, double top, double shift, double max) {
   const n = SpeedState.window;
   final step = size.width / (n - 2);
-  final scale = max <= 0 ? 0.0 : 1 / max;
   return [
     for (var i = 0; i < values.length; i++)
       Offset(
         size.width - (values.length - 1 - i) * step + (1 - shift) * step,
-        size.height - 2 - (size.height - 2 - top) * (values[i] * scale),
+        size.height - 2 - (size.height - 2 - top) * (values[i] / max),
       ),
   ];
 }
@@ -1751,7 +1751,7 @@ class _SpeedChart extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    final max = [...down, ...up].fold<double>(0, math.max);
+    final max = chartMax(down, up);
     final d = chartPoints(down, size, 10, shift, max);
     final u = chartPoints(up, size, 10, shift, max);
     if (d.length >= 2) {

@@ -25,12 +25,29 @@ class Server {
     return settings is Map && settings['orbitQwdtt'] == true;
   }
 
-  /// "VLESS Reality", "VLESS XHTTP", "Hysteria2", "qWDTT"…
-  String get protocol => isQwdtt ? 'qWDTT' : protocolLabel(
-    (proxy['protocol'] ?? '').toString(),
-    transport: _stream['network']?.toString(),
-    reality: _stream['security'] == 'reality',
-  );
+  /// A NaiveProxy server (see NaiveServer): reached through naive, a program the VPN service starts.
+  bool get isNaive {
+    final settings = proxy['settings'];
+    return settings is Map && settings['orbitNaive'] == true;
+  }
+
+  /// "VLESS Reality", "VLESS XHTTP", "Hysteria2", "qWDTT", "NaiveProxy"…
+  String get protocol {
+    if (isQwdtt) return 'qWDTT';
+    if (isNaive) return naiveQuic ? 'NaiveProxy QUIC' : 'NaiveProxy';
+    return protocolLabel(
+      (proxy['protocol'] ?? '').toString(),
+      transport: _stream['network']?.toString(),
+      reality: _stream['security'] == 'reality',
+    );
+  }
+
+  /// A NaiveProxy server over QUIC rather than HTTP/2.
+  bool get naiveQuic {
+    final settings = proxy['settings'];
+    final naive = settings is Map ? settings['naive'] : null;
+    return naive is Map && naive['quic'] == true;
+  }
 
   String get displayName => displayNameOf(name);
 

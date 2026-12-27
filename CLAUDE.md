@@ -69,6 +69,17 @@ Orbit is written from scratch (not a fork). Flutter UI in `lib/`, the tunnel in 
   (creds last ~9 min). A hidden join that fails asks the user (`VpnStatus.vk == 'join'`, notification,
   `VkActivity` join mode). The app process has no WebView: it learns the session from
   `vk_account.json` (`Native.vkAccount`). Sign-in/out go through `VkActivity` modes.
+- NaiveProxy (1.13.0, «бета» in Форматы подписок; github.com/klzgrad/naiveproxy, BSD-3-Clause, notice in
+  `assets/licenses/`): CI takes the project's own release at `core/NAIVE_VERSION` (checked against
+  `core/NAIVE_SHA256`; change both together) into `jniLibs/<abi>/libnaive.so` and runs
+  `tool/naive_smoke.py` against the Linux build of the same release. A server (`NaiveServer`, from
+  naive+https://, naive+quic://, naive's config.json, or a link list mixed with others:
+  `SubscriptionRepo._mixedLinks`) is a `Server` with a placeholder outbound (`settings.orbitNaive` +
+  `settings.naive`). `NaiveTunnel` starts naive as a SOCKS server on a free port with a random password
+  (other apps could find it) and the service puts an Xray `socks` outbound there. naive is given the
+  server's IP through `host-resolver-rules`. No UDP: `orbit-block` rule, a line in the server's details.
+  Pings through the proxy start naive in the app's process for the batch (`startNaive`/`stopNaive`).
+  Only naive's ERR_ codes go to the log: its output names every site.
 - Настройки → qWDTT (`QwdttPage`): VK sign-in mode, streams (`qwdttWorkers`, 0 = profile's), captcha
   mode (`QwdttCaptcha` → -captcha-mode auto/wv/rjs), DNS for VK, and every qWDTT profile's hashes
   (`QwdttProfilePage`, saved through `SubscriptionsNotifier.updateServer`; a URL subscription's

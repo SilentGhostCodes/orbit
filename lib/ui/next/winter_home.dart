@@ -1137,7 +1137,7 @@ class _CandyPainter extends CustomPainter {
 }
 
 /// The speed chart in winter: the download as snowy mountains under a line in the accent, the
-/// upload as hills with fir trees in front. Both on one scale.
+/// upload as low hills in front, thin enough to see the mountains through. Both on one scale.
 class MountainChart extends CustomPainter {
   MountainChart({required this.down, required this.up, required this.shift, required this.accent});
 
@@ -1159,7 +1159,7 @@ class MountainChart extends CustomPainter {
       for (var i = 0; i < values.length; i++)
         Offset(
           size.width - (values.length - 1 - i) * step + (1 - shift) * step,
-          base - (base - top) * (max <= 0 ? 0 : values[i] / max),
+          base - (base - top) * (values[i] / max),
         ),
     ];
   }
@@ -1180,13 +1180,15 @@ class MountainChart extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    final max = [...down, ...up].fold<double>(0, math.max);
+    final max = chartMax(down, up);
     var d = _points(down, size, 8, max);
     var u = _points(up, size, 8, max);
     // the land is there from the first moment, flat until there is something to show
     final floor = size.height - _floor;
     List<Offset> whole(List<Offset> l) => [
-      Offset(-4, l.isEmpty ? floor : l.first.dy),
+      Offset(-4, floor),
+      // nothing was measured before the first point: the land stays flat up to it
+      if (l.isNotEmpty) Offset(math.max(-4, l.first.dx), floor),
       ...l,
       if (l.isEmpty) Offset(size.width + 4, floor),
     ];
@@ -1255,19 +1257,8 @@ class MountainChart extends CustomPainter {
         ..lineTo(u.last.dx, size.height)
         ..lineTo(u.first.dx, size.height)
         ..close(),
-      Paint()..color = const Color(0xFF2B3E6C),
+      Paint()..color = const Color(0x992B3E6C),
     );
-    final fir = Paint()..color = const Color(0xFF1E5A52);
-    for (final (x, h) in const [(.086, 15.0), (.117, 11.0), (.366, 13.0), (.651, 15.0), (.686, 10.0), (.943, 14.0)]) {
-      final at = Offset(x * size.width, _heightAt(u, x * size.width) - 5);
-      Path cone(double height) => Path()
-        ..moveTo(at.dx, at.dy)
-        ..lineTo(at.dx + height * .34, at.dy + height)
-        ..lineTo(at.dx - height * .34, at.dy + height)
-        ..close();
-      canvas.drawPath(cone(h), fir);
-      canvas.drawPath(cone(h * .48), snow);
-    }
     canvas.drawPath(
       line,
       Paint()

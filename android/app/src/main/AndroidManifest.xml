@@ -35,7 +35,7 @@
             </intent-filter>
             <!-- Subscription links handed out for Happ and INCY: Orbit is offered next to them
                  in "Открыть в приложении" (happ://crypt…, happ://add/…, incy://crypt1/…,
-                 incy://add/…, qWDTT's qwdtt:// and wdtt://), and opens them as a new subscription. -->
+                 incy://add/…, qWDTT's qwdtt:// and wdtt://, naive+https:// and naive+quic://), and opens them as a new subscription. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -44,6 +44,8 @@
                 <data android:scheme="incy" />
                 <data android:scheme="qwdtt" />
                 <data android:scheme="wdtt" />
+                <data android:scheme="naive+https" />
+                <data android:scheme="naive+quic" />
             </intent-filter>
         </activity>
 
