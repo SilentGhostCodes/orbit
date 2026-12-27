@@ -39,9 +39,6 @@ class ServersHeader extends ConsumerStatefulWidget {
 
   final Subscription sub;
 
-  /// Its height in the sheet, for the cross-fade with the compact server row.
-  static const height = 166.0;
-
   @override
   ConsumerState<ServersHeader> createState() => _ServersHeaderState();
 }
@@ -62,13 +59,14 @@ class _ServersHeaderState extends ConsumerState<ServersHeader> {
     final pings = ref.watch(pingsProvider);
     final filter = ref.watch(serverFilterProvider);
     final pinging = sub.servers.any((s) => pings.running.contains(Pings.key(sub.id, s.name)));
-    return SizedBox(
-      height: ServersHeader.height,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 12),
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // the title 26 from the sheet's top, or 38, clear of the snow
+        if (p.winter) const SizedBox(height: 10),
+        Transform.translate(
+          offset: const Offset(0, -2),
+          child: Row(
             children: [
               Expanded(
                 child: Column(
@@ -76,7 +74,8 @@ class _ServersHeaderState extends ConsumerState<ServersHeader> {
                   children: [
                     Text('Серверы', style: ns(18, FontWeight.w700, p.text)),
                     const SizedBox(height: 2),
-                    InkWell(
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => showSubsList(context),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -86,9 +85,10 @@ class _ServersHeaderState extends ConsumerState<ServersHeader> {
                               sub.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: ns(12, FontWeight.w500, p.text2),
+                              style: ns(12, FontWeight.w400, p.text2),
                             ),
                           ),
+                          const SizedBox(width: 2),
                           Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: p.text2),
                         ],
                       ),
@@ -109,23 +109,27 @@ class _ServersHeaderState extends ConsumerState<ServersHeader> {
               else
                 NIconButton(
                   icon: Icons.bolt_rounded,
+                  size: 24,
                   label: 'Проверить пинг',
                   onPressed: () => ref.read(pingsProvider.notifier).pingAll(sub),
                 ),
             ],
           ),
-          const SizedBox(height: 12),
-          NSearch(
-            controller: _search,
-            hint: 'Город, страна или протокол',
-            fill: p.background,
-            onChanged: (v) {
-              setState(() {});
-              ref.read(serverFilterProvider.notifier).query(v);
-            },
-          ),
-          const SizedBox(height: 4),
-          Row(
+        ),
+        const SizedBox(height: 10),
+        NSearch(
+          controller: _search,
+          hint: 'Город, страна или протокол',
+          fill: p.background,
+          onChanged: (v) {
+            setState(() {});
+            ref.read(serverFilterProvider.notifier).query(v);
+          },
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
             children: [
               NChip(
                 label: 'Все',
@@ -142,15 +146,16 @@ class _ServersHeaderState extends ConsumerState<ServersHeader> {
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// Everything under the header: «Авто», then «Избранные» and «Остальные», or one list.
-class ServerList extends ConsumerWidget {
-  const ServerList({super.key, required this.sub, required this.onChosen});
+/// Everything under the header as a sliver: «Авто», then «Избранные» and «Остальные», or one list.
+/// Rows are built as they come on screen: a panel can send hundreds of servers.
+class ServerSliver extends ConsumerWidget {
+  const ServerSliver({super.key, required this.sub, required this.onChosen});
 
   final Subscription sub;
 
@@ -172,13 +177,14 @@ class ServerList extends ConsumerWidget {
         s.protocol.toLowerCase().contains(q) ||
         (s.country != null && _countryNames[s.country!]?.toLowerCase().contains(q) == true);
     final all = ordered(sub.servers, settings.serverOrder, pings, sub.id).where(matches).toList();
+    final starred = {...?settings.favorites[sub.id]};
     final favorites = [
       for (final s in all)
-        if (settings.isFavorite(sub.id, s.name)) s,
+        if (starred.contains(s.name)) s,
     ];
     final rest = [
       for (final s in all)
-        if (!settings.isFavorite(sub.id, s.name)) s,
+        if (!starred.contains(s.name)) s,
     ];
     final controller = ref.read(connectionProvider.notifier);
 
@@ -194,126 +200,103 @@ class ServerList extends ConsumerWidget {
       if (d != null && d >= 0 && d <= 65000 && !s.isQwdtt && (fastest == null || d < fastest)) fastest = d;
     }
 
-    Widget tile(Server s, {required bool last}) => ServerTile(
-      fastest: fastest != null && pings.shown(sub.id, s.name) == fastest,
-      sub: sub,
-      server: s,
-      selected: picked == s.name,
-      delay: pings.shown(sub.id, s.name),
-      favorite: settings.isFavorite(sub.id, s.name),
-      last: last,
-      onTap: () => choose(s.name),
-      onLongPress: () => showServerDetails(context, sub.id, s.name),
-    );
-
-    final orderButton = InkWell(
-      onTap: () => _pickOrder(context, ref, settings.serverOrder),
-      child: SizedBox(
-        height: 32,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(settings.serverOrder.label, style: ns(12, FontWeight.w500, p.text2)),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: p.text2),
-          ],
-        ),
-      ),
-    );
-
-    final children = <Widget>[];
-    if (q.isEmpty && !filter.favorites) {
-      children.add(_AutoTile(selected: picked == null, last: false, onTap: () => choose(null)));
-    }
-    if (filter.favorites) {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: Row(children: [const Spacer(), orderButton]),
-        ),
+    Widget tile(Server s, {required bool last}) {
+      final delay = pings.shown(sub.id, s.name);
+      return ServerTile(
+        fastest: fastest != null && delay == fastest,
+        sub: sub,
+        server: s,
+        selected: picked == s.name,
+        delay: delay,
+        favorite: starred.contains(s.name),
+        last: last,
+        onTap: () => choose(s.name),
+        onLongPress: () => showServerDetails(context, sub.id, s.name),
       );
-      if (favorites.isEmpty) {
-        children.add(
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Text(
-              'Звезда у сервера добавляет его сюда',
-              textAlign: TextAlign.center,
-              style: ns(13, FontWeight.w500, p.text2),
+    }
+
+    final caption = ns(12, FontWeight.w400, p.text2);
+    Widget header(String? text, {double top = 0}) => Padding(
+      padding: EdgeInsets.only(top: top),
+      child: Row(
+        children: [
+          Expanded(child: text == null ? const SizedBox.shrink() : Text(text, style: caption)),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _pickOrder(context, ref, settings.serverOrder),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 9, 0, 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(settings.serverOrder.label, style: caption),
+                  const SizedBox(width: 2),
+                  Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: p.text2),
+                ],
+              ),
             ),
           ),
-        );
-      }
-      for (final (i, s) in favorites.indexed) {
-        children.add(tile(s, last: i == favorites.length - 1));
-      }
-    } else if (favorites.isEmpty) {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Row(children: [const Spacer(), orderButton]),
-        ),
-      );
-      for (final (i, s) in rest.indexed) {
-        children.add(tile(s, last: i == rest.length - 1));
-      }
-    } else {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Row(
-            children: [
-              Text('Избранные', style: ns(12, FontWeight.w500, p.text2)),
-              const Spacer(),
-              orderButton,
-            ],
-          ),
-        ),
-      );
-      for (final (i, s) in favorites.indexed) {
-        children.add(tile(s, last: i == favorites.length - 1));
-      }
-      if (rest.isNotEmpty) {
-        children.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 14, bottom: 2),
-            child: Text('Остальные', style: ns(12, FontWeight.w500, p.text2)),
-          ),
-        );
-        for (final (i, s) in rest.indexed) {
-          children.add(tile(s, last: i == rest.length - 1));
-        }
+        ],
+      ),
+    );
+    Widget words(String text) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 28),
+      child: Text(text, textAlign: TextAlign.center, style: ns(13, FontWeight.w400, p.text2)),
+    );
+
+    // the rows in order, each built only when it is needed
+    final rows = <Widget Function()>[];
+    void servers(List<Server> list) {
+      for (final (i, s) in list.indexed) {
+        rows.add(() => tile(s, last: i == list.length - 1));
       }
     }
-    if (sub.servers.isEmpty) {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 28),
-          child: Text('В подписке нет серверов', textAlign: TextAlign.center, style: ns(13, FontWeight.w500, p.text2)),
-        ),
-      );
-    } else if (all.isEmpty && q.isNotEmpty) {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 28),
-          child: Text('Ничего не нашлось', textAlign: TextAlign.center, style: ns(13, FontWeight.w500, p.text2)),
-        ),
-      );
-    }
-    if (pings.error != null && !sub.servers.any((s) => pings.running.contains(Pings.key(sub.id, s.name)))) {
-      children.insert(
-        0,
-        Padding(
+
+    final pingError = pings.error;
+    if (pingError != null && !sub.servers.any((s) => pings.running.contains(Pings.key(sub.id, s.name)))) {
+      rows.add(
+        () => Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            'Пинг не удался: ${pings.error}',
+            'Пинг не удался: $pingError',
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: ns(12, FontWeight.w500, p.danger),
+            style: ns(12, FontWeight.w400, p.danger),
           ),
         ),
       );
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    if (q.isEmpty && !filter.favorites && sub.servers.isNotEmpty) {
+      rows.add(() => _AutoTile(selected: picked == null, onTap: () => choose(null)));
+    }
+    if (sub.servers.isEmpty) {
+      rows.add(() => words('В подписке нет серверов'));
+    } else if (all.isEmpty) {
+      rows.add(() => words('Ничего не нашлось'));
+    } else if (filter.favorites) {
+      rows.add(() => header(null));
+      if (favorites.isEmpty) rows.add(() => words('Звезда у сервера добавляет его сюда'));
+      servers(favorites);
+    } else if (favorites.isEmpty) {
+      rows.add(() => header(null));
+      servers(rest);
+    } else {
+      rows.add(() => header('Избранные'));
+      servers(favorites);
+      if (rest.isNotEmpty) {
+        rows.add(
+          () => Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text('Остальные', style: caption),
+          ),
+        );
+        servers(rest);
+      }
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      sliver: SliverList.builder(itemCount: rows.length, itemBuilder: (context, i) => rows[i]()),
+    );
   }
 
   static void _pickOrder(BuildContext context, WidgetRef ref, ServerOrder current) => showNSheet<void>(
@@ -415,11 +398,10 @@ Widget serverBadge(Server? s, {bool auto = false}) {
 }
 
 class _AutoTile extends StatelessWidget {
-  const _AutoTile({required this.selected, required this.onTap, required this.last});
+  const _AutoTile({required this.selected, required this.onTap});
 
   final bool selected;
   final VoidCallback onTap;
-  final bool last;
 
   @override
   Widget build(BuildContext context) {
@@ -427,6 +409,7 @@ class _AutoTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
+        margin: const EdgeInsets.only(top: 2),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: p.divider)),
@@ -439,20 +422,41 @@ class _AutoTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text('Авто', style: ns(14, FontWeight.w600, selected ? p.accent : p.text)),
-                      if (selected) ...[const SizedBox(width: 6), Icon(Icons.check_rounded, size: 16, color: p.accent)],
-                    ],
-                  ),
+                  _TileName(name: 'Авто', selected: selected),
                   const SizedBox(height: 2),
-                  Text('Лучший по пингу', style: ns(11.5, FontWeight.w500, p.text2)),
+                  Text('Лучший по пингу', style: ns(11.5, FontWeight.w400, p.text2)),
                 ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A server's name, in the accent with a tick when it is the one picked.
+class _TileName extends StatelessWidget {
+  const _TileName({required this.name, required this.selected});
+
+  final String name;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.np;
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ns(14, FontWeight.w600, selected ? p.accent : p.text),
+          ),
+        ),
+        if (selected) ...[const SizedBox(width: 6), Icon(Icons.check_rounded, size: 16, color: p.accent)],
+      ],
     );
   }
 }
@@ -501,32 +505,19 @@ class ServerTile extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          server.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ns(14, FontWeight.w600, selected ? p.accent : p.text),
-                        ),
-                      ),
-                      if (selected) ...[const SizedBox(width: 6), Icon(Icons.check_rounded, size: 16, color: p.accent)],
-                    ],
-                  ),
-                  const SizedBox(height: 2),
+                  _TileName(name: server.displayName, selected: selected),
                   Text(
                     server.isQwdtt ? qwdttLine(server) : server.protocol,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ns(11.5, FontWeight.w500, p.text2),
+                    style: ns(11.5, FontWeight.w400, p.text2),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
             if (server.isQwdtt)
-              Text('через ВК', style: ns(12, FontWeight.w500, p.text2))
+              Text('через ВК', style: ns(12, FontWeight.w400, p.text2))
             else
               PingSignal(delay: delay, star: fastest),
             Semantics(
@@ -542,7 +533,7 @@ class ServerTile extends ConsumerWidget {
                     alignment: Alignment.centerRight,
                     child: Icon(
                       favorite ? Icons.star_rounded : Icons.star_outline_rounded,
-                      size: 20,
+                      size: 21,
                       color: favorite ? p.warning : p.text2,
                     ),
                   ),
@@ -570,7 +561,7 @@ class PingSignal extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.np;
     final d = delay;
-    if (d == null) return const SizedBox(width: 20);
+    if (d == null) return const SizedBox.shrink();
     if (d < 0 || d > 65000) return Text('—', style: nm(13, p.danger));
     final sig = signalOf(d);
     final color = sig.slow ? p.warning : p.accent;
@@ -581,7 +572,7 @@ class PingSignal extends StatelessWidget {
         CustomPaint(
           size: const Size(20, 19),
           painter: p.winter
-              ? _TreePainter(d <= 40 ? 3 : (d <= 99 ? 2 : 1), color, star)
+              ? _TreePainter(d <= 40 ? 3 : (d <= 99 ? 2 : 1), color, p.surfaceHighest, star)
               : _BarsPainter(sig.bars, color, p.surfaceHighest),
         ),
         const SizedBox(height: 3),
@@ -614,44 +605,43 @@ class _BarsPainter extends CustomPainter {
 }
 
 class _TreePainter extends CustomPainter {
-  _TreePainter(this.tiers, this.color, this.star);
+  _TreePainter(this.tiers, this.color, this.off, this.star);
 
   final int tiers;
   final Color color;
+  final Color off;
   final bool star;
 
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
-    final paint = Paint()..color = color;
-    canvas.drawRect(Rect.fromLTWH(cx - 1.2, size.height - 3, 2.4, 3), Paint()..color = const Color(0xFF8B5A3C));
-    for (var i = 0; i < tiers; i++) {
-      final bottom = size.height - 3 - i * 4.6;
-      final half = 6.5 - i * 1.4;
+    canvas.drawRect(Rect.fromLTWH(cx - 1, size.height - 2.4, 2, 2.4), Paint()..color = const Color(0xFF8B5A3C));
+    // the tiers from the bottom: lit as far as the ping is good, the rest dim
+    for (final (i, (bottom, half, height)) in const [(16.8, 6.6, 6.4), (12.2, 5.2, 5.8), (7.8, 3.8, 5.0)].indexed) {
       canvas.drawPath(
         Path()
           ..moveTo(cx - half, bottom)
           ..lineTo(cx + half, bottom)
-          ..lineTo(cx, bottom - 7)
+          ..lineTo(cx, bottom - height)
           ..close(),
-        paint,
+        Paint()..color = i < tiers ? color : off,
       );
     }
     if (star) {
-      final top = size.height - 3 - (tiers - 1) * 4.6 - 8;
       final s = Path();
       for (var i = 0; i < 10; i++) {
-        final r = i.isEven ? 3.4 : 1.4;
-        final a = -1.5708 + i * 0.6283;
-        final pt = Offset(cx + r * math.cos(a), top + r * math.sin(a));
+        final r = i.isEven ? 3.0 : 1.3;
+        final a = -math.pi / 2 + i * math.pi / 5;
+        final pt = Offset(cx + r * math.cos(a), 1.8 + r * math.sin(a));
         i == 0 ? s.moveTo(pt.dx, pt.dy) : s.lineTo(pt.dx, pt.dy);
       }
-      canvas.drawPath(s..close(), Paint()..color = const Color(0xFFFFD45E));
+      canvas.drawPath(s..close(), Paint()..color = const Color(0xFFFFB64D));
     }
   }
 
   @override
-  bool shouldRepaint(_TreePainter old) => old.tiers != tiers || old.color != color || old.star != star;
+  bool shouldRepaint(_TreePainter old) =>
+      old.tiers != tiers || old.color != color || old.off != off || old.star != star;
 }
 
 /// A server's details: protocol chips, ping, address, routing, last connection; «Подключиться».
@@ -672,7 +662,7 @@ class _ServerDetails extends ConsumerWidget {
     if (sub == null || server == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Text('Сервера больше нет в подписке', style: ns(14, FontWeight.w500, p.text2)),
+        child: Text('Сервера больше нет в подписке', style: ns(14, FontWeight.w400, p.text2)),
       );
     }
     final settings = ref.watch(settingsProvider);
@@ -686,13 +676,13 @@ class _ServerDetails extends ConsumerWidget {
     final country = countryName(server.country);
 
     Widget row(String title, Widget value, {bool lastRow = false}) => Container(
-      constraints: const BoxConstraints(minHeight: 46),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
         border: lastRow ? null : Border(bottom: BorderSide(color: p.divider)),
       ),
       child: Row(
         children: [
-          Text(title, style: ns(14, FontWeight.w500, p.text2)),
+          Text(title, style: ns(13.5, FontWeight.w400, p.text2)),
           const SizedBox(width: 12),
           Expanded(
             child: Align(alignment: Alignment.centerRight, child: value),
@@ -700,7 +690,7 @@ class _ServerDetails extends ConsumerWidget {
         ],
       ),
     );
-    final valueStyle = ns(14, FontWeight.w700, p.text);
+    final valueStyle = ns(13.5, FontWeight.w600, p.text);
 
     return SingleChildScrollView(
       child: Column(
@@ -724,7 +714,7 @@ class _ServerDetails extends ConsumerWidget {
                   children: [
                     Text(server.displayName, style: ns(20, FontWeight.w800, p.text)),
                     const SizedBox(height: 2),
-                    Text([sub.name, ?country].join(' · '), style: ns(12.5, FontWeight.w500, p.text2)),
+                    Text([sub.name, ?country].join(' · '), style: ns(12.5, FontWeight.w400, p.text2)),
                   ],
                 ),
               ),
@@ -736,34 +726,34 @@ class _ServerDetails extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
               for (final chip in protocolChips(server))
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: chip == 'Finalmask' ? p.accentA(.16) : p.surfaceHigh,
+                    color: chip == 'Finalmask' ? p.accentA(.14) : p.surfaceHighest,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(chip, style: ns(12.5, FontWeight.w700, chip == 'Finalmask' ? p.accent : p.text)),
+                  child: Text(chip, style: ns(12, FontWeight.w600, chip == 'Finalmask' ? p.accent : p.text)),
                 ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           if (!server.isQwdtt)
             row(
               'Пинг',
               delay == null
-                  ? Text('не проверен', style: ns(14, FontWeight.w500, p.text2))
+                  ? Text('не проверен', style: ns(13.5, FontWeight.w400, p.text2))
                   : delay < 0 || delay > 65000
-                  ? Text('нет ответа', style: ns(14, FontWeight.w700, p.danger))
-                  : Text('$delay мс', style: nm(14, signalOf(delay).slow ? p.warning : p.accent)),
+                  ? Text('нет ответа', style: ns(13.5, FontWeight.w600, p.danger))
+                  : Text('$delay мс', style: nm(13, signalOf(delay).slow ? p.warning : p.accent)),
             )
           else
-            row('Пинг', Text('через ВК', style: ns(14, FontWeight.w500, p.text2))),
+            row('Пинг', Text('через ВК', style: ns(13.5, FontWeight.w400, p.text2))),
           row(
             'Адрес',
             Text(
@@ -807,7 +797,7 @@ class _ServerDetails extends ConsumerWidget {
                   width: 52,
                   height: 52,
                   child: Material(
-                    color: p.surfaceHigh,
+                    color: p.surfaceHighest,
                     borderRadius: BorderRadius.circular(16),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),

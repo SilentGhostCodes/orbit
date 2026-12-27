@@ -20,7 +20,6 @@ class NQwdttPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.np;
     final s = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final profiles = [
@@ -42,7 +41,7 @@ class NQwdttPage extends ConsumerWidget {
         context,
         title: 'Выйти из ВК?',
         text: 'qWDTT в режиме аккаунта не подключится, пока не войдёте снова.',
-        actions: const [(label: 'Отмена', value: false, danger: false), (label: 'Выйти', value: true, danger: true)],
+        actions: const [(label: 'Отмена', value: false, danger: false), (label: 'Выйти', value: true, danger: false)],
       );
       if (out != true) return;
       await Native.vkLogout();
@@ -52,90 +51,66 @@ class NQwdttPage extends ConsumerWidget {
 
     return NPage(
       title: 'qWDTT',
+      garland: PageGarland.big,
       children: [
-        const NNote('WireGuard через звонки ВК — для мобильного интернета с белыми списками.'),
+        const NNote('WireGuard через звонки ВК — для мобильного интернета с белыми списками.', size: 13, height: 1.45),
         const SizedBox(height: 18),
-        const NGroupTitle('Вход в ВК'),
-        NCard(
-          cap: true,
-          seed: 21,
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Откуда брать доступ к звонкам', style: ns(12, FontWeight.w500, p.text2)),
-              const SizedBox(height: 10),
-              _Segmented(
-                options: const ['Анонимно', 'Мой аккаунт'],
-                selected: s.qwdttVkAccount ? 1 : 0,
-                onChanged: (i) => account(i == 1),
-              ),
-              if (s.qwdttVkAccount) ...[
-                const SizedBox(height: 10),
-                Material(
-                  color: signedIn ? p.accentA(.12) : p.surfaceHigh,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: signedIn ? logout : () => Native.vkLogin(),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-                      child: Row(
-                        children: [
-                          Icon(
-                            signedIn ? Icons.verified_user_outlined : Icons.login_rounded,
-                            size: 22,
-                            color: signedIn ? p.accent : p.text,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  signedIn ? 'Аккаунт ВК подключён' : 'Войти в ВК',
-                                  style: ns(14.5, FontWeight.w700, p.text),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  signedIn ? 'Нажмите, чтобы выйти' : 'Без входа qWDTT не подключится в этом режиме',
-                                  style: ns(12, FontWeight.w500, p.text2),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (!signedIn) ...[
-                            Text('Войти', style: ns(13.5, FontWeight.w700, p.accent)),
-                            Icon(Icons.chevron_right_rounded, color: p.accent),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+        const NGroupTitle('Вход в ВК', gap: 2),
+        const NNote('Откуда брать доступ к звонкам', height: 1.45),
+        const SizedBox(height: 9),
+        NSegmented(
+          options: const ['Анонимно', 'Мой аккаунт'],
+          height: 44,
+          radius: 16,
+          fontSize: 13.5,
+          selected: s.qwdttVkAccount ? 1 : 0,
+          onChanged: (i) => account(i == 1),
         ),
+        if (s.qwdttVkAccount) ...[
+          const SizedBox(height: 9),
+          NCard(
+            child: signedIn
+                ? NRow(
+                    title: 'Аккаунт ВК подключён',
+                    subtitle: 'Нажмите, чтобы выйти',
+                    minHeight: 60,
+                    last: true,
+                    chevron: false,
+                    onTap: logout,
+                  )
+                : NRow(
+                    title: 'Войти в ВК',
+                    subtitle: 'Без входа qWDTT не подключится в этом режиме',
+                    minHeight: 60,
+                    last: true,
+                    onTap: () => Native.vkLogin(),
+                  ),
+          ),
+        ],
         NGroup(
           title: 'Подключение',
+          cap: true,
+          top: 18,
           children: [
             NRow(
               title: 'Потоки',
               subtitle: s.qwdttVkAccount ? 'С аккаунтом ВК — не больше 4 на звонок' : 'Больше — быстрее, но чаще капча',
               value: s.qwdttWorkers == 0 ? 'Из профиля' : '${s.qwdttWorkers}',
+              minHeight: 60,
               onTap: () => push<void>(context, const _StreamsPage()),
             ),
             NRow(
               title: 'Капча',
               subtitle: captcha.hint,
               value: captcha.label,
+              minHeight: 60,
               onTap: () => push<void>(context, const _CaptchaPage()),
             ),
             NRow(
               title: 'DNS для ВК',
               subtitle: 'Через него qWDTT находит серверы звонков',
               value: QwdttDns.byId(s.qwdttDns).label,
+              minHeight: 60,
               last: true,
               onTap: () => push<void>(context, const _DnsPage()),
             ),
@@ -144,16 +119,15 @@ class NQwdttPage extends ConsumerWidget {
         if (profiles.isEmpty) ...[
           const SizedBox(height: 18),
           const NGroupTitle('Хеши звонков'),
-          NCard(
-            padding: const EdgeInsets.all(14),
-            child: Text(
-              'Профилей qWDTT пока нет: добавьте ссылку qwdtt:// или wdtt:// через «Новая подписка».',
-              style: ns(13, FontWeight.w500, p.text2, height: 1.45),
-            ),
+          const NNote(
+            'Профилей qWDTT пока нет: добавьте ссылку qwdtt:// или wdtt:// через «Новая подписка».',
+            size: 12.5,
+            height: 1.45,
           ),
         ] else
           NGroup(
             title: 'Хеши звонков',
+            top: 18,
             children: [
               for (final (i, e) in profiles.indexed)
                 NRow(
@@ -162,6 +136,7 @@ class NQwdttPage extends ConsumerWidget {
                     final calls = QwdttProfile.of(e.server)?.hashes.length ?? 0;
                     return '${e.sub.name} · $calls ${plural(calls, 'звонок', 'звонка', 'звонков')}';
                   }(),
+                  minHeight: 60,
                   last: i == profiles.length - 1,
                   onTap: () =>
                       push<void>(context, NQwdttProfilePage(subscriptionId: e.sub.id, serverName: e.server.name)),
@@ -179,55 +154,6 @@ class NQwdttPage extends ConsumerWidget {
   }
 }
 
-class _Segmented extends StatelessWidget {
-  const _Segmented({required this.options, required this.selected, required this.onChanged});
-
-  final List<String> options;
-  final int selected;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.np;
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(13)),
-      child: Row(
-        children: [
-          for (final (i, label) in options.indexed)
-            Expanded(
-              child: Semantics(
-                selected: i == selected,
-                button: true,
-                child: GestureDetector(
-                  onTap: () => onChanged(i),
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: motion(context, const Duration(milliseconds: 200)),
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: i == selected ? p.accent : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      label,
-                      style: ns(
-                        13.5,
-                        i == selected ? FontWeight.w700 : FontWeight.w500,
-                        i == selected ? p.onAccent : p.text2,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _StreamsPage extends ConsumerWidget {
   const _StreamsPage();
 
@@ -239,11 +165,11 @@ class _StreamsPage extends ConsumerWidget {
       children: [
         NCard(
           cap: true,
-          seed: 22,
           child: Column(
             children: [
               for (final (i, n) in _workerChoices.indexed)
                 NRadioRow(
+                  roomy: true,
                   title: n == 0 ? 'Из профиля' : _workersLabel(n),
                   subtitle: n == 0 ? 'Сколько указано в ссылке qWDTT' : null,
                   selected: current == n,
@@ -254,7 +180,7 @@ class _StreamsPage extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 18),
         const NNote('Больше — быстрее, но чаще капча. С аккаунтом ВК — не больше 4 на звонок.'),
       ],
     );
@@ -272,11 +198,11 @@ class _CaptchaPage extends ConsumerWidget {
       children: [
         NCard(
           cap: true,
-          seed: 23,
           child: Column(
             children: [
               for (final (i, c) in QwdttCaptcha.values.indexed)
                 NRadioRow(
+                  roomy: true,
                   title: c.label,
                   subtitle: c.hint,
                   selected: current == c,
@@ -304,11 +230,11 @@ class _DnsPage extends ConsumerWidget {
       children: [
         NCard(
           cap: true,
-          seed: 24,
           child: Column(
             children: [
               for (final (i, d) in QwdttDns.values.indexed)
                 NRadioRow(
+                  roomy: true,
                   title: d.label,
                   subtitle: d == QwdttDns.yandex ? 'Работает при белых списках' : 'Обычный DNS',
                   selected: current == d,
@@ -319,7 +245,7 @@ class _DnsPage extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 18),
         const NNote('Через него qWDTT находит серверы звонков.'),
       ],
     );
@@ -454,7 +380,7 @@ class _NQwdttProfilePageState extends ConsumerState<NQwdttProfilePage> {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 40),
-            child: Text('Профиль не найден', textAlign: TextAlign.center, style: ns(14, FontWeight.w500, p.text2)),
+            child: Text('Профиль не найден', textAlign: TextAlign.center, style: ns(14, FontWeight.w400, p.text2)),
           ),
         ],
       );
@@ -467,53 +393,59 @@ class _NQwdttProfilePageState extends ConsumerState<NQwdttProfilePage> {
           NNotice(
             text: 'Профиль из подписки: при её обновлении правки заменятся тем, что пришлёт сервер.',
             color: p.warning,
-            icon: Icons.sync_problem_rounded,
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
         ],
         const NGroupTitle('Название'),
-        NField(controller: _name, hint: original.name, onChanged: (_) => setState(() => _error = null)),
-        const SizedBox(height: 14),
-        NCard(
-          cap: true,
-          seed: 25,
-          child: NRow(
-            title: 'Сервер',
-            valueWidget: Text(original.peer, style: nm(13, p.text2)),
-            last: true,
-          ),
+        NField(
+          controller: _name,
+          hint: original.name,
+          semantics: 'Название',
+          onChanged: (_) => setState(() => _error = null),
         ),
-        const SizedBox(height: 18),
-        const NGroupTitle('Хеши звонков'),
-        NNote('До ${QwdttProfile.maxHashes}. Хеш или вся ссылка vk.com/call/join/… — Orbit возьмёт хеш сам.'),
-        const SizedBox(height: 10),
+        NGroup(
+          cap: true,
+          top: 14,
+          children: [NRow(title: 'Сервер', value: original.peer, minHeight: 50, last: true)],
+        ),
+        const SizedBox(height: 14),
+        const NGroupTitle('Хеши звонков', gap: 8),
+        NNote(
+          'До ${QwdttProfile.maxHashes}. Хеш или вся ссылка vk.com/call/join/… — Orbit возьмёт хеш сам.',
+          height: 1.45,
+        ),
         for (final (i, c) in _hashes.indexed)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            // the field stays with its text when one above it is taken out
+            key: ObjectKey(c),
+            padding: const EdgeInsets.only(top: 8),
             child: Row(
               children: [
                 Expanded(
                   child: NField(
                     controller: c,
                     hint: 'Хеш звонка ${i + 1}',
+                    semantics: 'Хеш звонка ${i + 1}',
                     mono: true,
+                    size: 13,
                     onChanged: (_) => setState(() => _error = null),
                   ),
                 ),
+                const SizedBox(width: 4),
                 NIconButton(
                   icon: Icons.content_paste_rounded,
-                  size: 20,
+                  size: 21,
                   color: p.text2,
                   label: 'Вставить',
                   onPressed: () async {
                     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
-                    if (text != null && text.isNotEmpty) setState(() => c.text = text);
+                    if (mounted && text != null && text.isNotEmpty) setState(() => c.text = text);
                   },
                 ),
                 if (_hashes.length > 1)
                   NIconButton(
                     icon: Icons.close_rounded,
-                    size: 20,
+                    size: 21,
                     color: p.text2,
                     label: 'Убрать',
                     onPressed: () {
@@ -528,11 +460,17 @@ class _NQwdttProfilePageState extends ConsumerState<NQwdttProfilePage> {
         if (_hashes.length < QwdttProfile.maxHashes)
           Align(
             alignment: Alignment.centerLeft,
-            child: NTonalButton(
-              label: 'Добавить звонок',
-              icon: Icons.add_rounded,
-              iconColor: p.accent,
-              onPressed: () => setState(() => _hashes.add(TextEditingController())),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SizedBox(
+                height: 44,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _hashes.add(TextEditingController())),
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
+                  icon: Icon(Icons.add_rounded, size: 20, color: p.accent),
+                  label: Text('Добавить звонок', style: ns(14, FontWeight.w700, p.accent)),
+                ),
+              ),
             ),
           ),
         NGroup(
@@ -541,13 +479,14 @@ class _NQwdttProfilePageState extends ConsumerState<NQwdttProfilePage> {
               title: 'Потоков в профиле',
               subtitle: globalWorkers ? 'Сейчас действует число из настроек qWDTT' : 'Больше — быстрее, но чаще капча',
               value: '$_workers',
+              minHeight: 60,
               last: true,
               onTap: _pickWorkers,
             ),
           ],
         ),
         if (_error != null) ...[const SizedBox(height: 12), NNote(_error!, color: p.danger)],
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
         NPrimaryButton(label: 'Сохранить', loading: _saving, onPressed: _save),
         const SizedBox(height: 10),
         NOutlineButton(
@@ -568,7 +507,7 @@ Future<void> showNHashHelp(BuildContext context) => showNSheet<void>(context, (c
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Как получить хеш звонка', style: ns(18, FontWeight.w700, p.text)),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
         for (final (i, step) in const [
           'Откройте ВКонтакте (приложение или vk.com) и создайте звонок: «Звонки» → «Создать звонок».',
           'Скопируйте ссылку на звонок — она выглядит как vk.com/call/join/…',
@@ -577,7 +516,7 @@ Future<void> showNHashHelp(BuildContext context) => showNSheet<void>(context, (c
           'Лучше 2–4 звонка в профиле: если ВК закроет один, qWDTT возьмёт другой.',
         ].indexed)
           Padding(
-            padding: const EdgeInsets.only(bottom: 14),
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 13),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -585,11 +524,16 @@ Future<void> showNHashHelp(BuildContext context) => showNSheet<void>(context, (c
                   width: 26,
                   height: 26,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: p.accentA(.16), shape: BoxShape.circle),
-                  child: Text('${i + 1}', style: ns(12.5, FontWeight.w700, p.accent)),
+                  decoration: BoxDecoration(color: p.accentA(.14), shape: BoxShape.circle),
+                  child: Text('${i + 1}', style: ns(13, FontWeight.w800, p.accent)),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Text(step, style: ns(14, FontWeight.w500, p.text, height: 1.45))),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(step, style: ns(14, FontWeight.w400, p.text, height: 1.42)),
+                  ),
+                ),
               ],
             ),
           ),

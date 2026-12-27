@@ -95,12 +95,19 @@ class _SubsListState extends ConsumerState<_SubsList> {
                 ),
               )
             else
-              NIconButton(icon: Icons.sync_rounded, label: 'Обновить все', color: p.text2, onPressed: _updateAll),
+              NIconButton(
+                icon: Icons.sync_rounded,
+                label: 'Обновить все',
+                size: 23,
+                color: p.text2,
+                onPressed: _updateAll,
+              ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Flexible(
           child: ListView(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             children: [
               for (final (i, s) in subs.indexed)
@@ -113,7 +120,7 @@ class _SubsListState extends ConsumerState<_SubsList> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         NOutlineButton(
           label: 'Добавить подписку',
           icon: Icons.add_rounded,
@@ -146,7 +153,7 @@ class _SubRow extends ConsumerWidget {
         await activate(ref, sub);
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
           border: last ? null : Border(bottom: BorderSide(color: p.divider)),
         ),
@@ -179,7 +186,7 @@ class _SubRow extends ConsumerWidget {
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ns(12, FontWeight.w500, p.text2),
+                    style: ns(12, FontWeight.w400, p.text2),
                   ),
                 ],
               ),
@@ -194,18 +201,23 @@ class _SubRow extends ConsumerWidget {
               )
             else if (active)
               Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Icon(Icons.check_rounded, color: p.accent, size: 20),
+                padding: const EdgeInsets.only(left: 10),
+                child: Icon(Icons.check_rounded, color: p.accent, size: 21),
               ),
-            NIconButton(
-              icon: Icons.chevron_right_rounded,
-              label: 'Подробнее о подписке',
-              color: p.text2,
-              onPressed: () {
-                final nav = Navigator.of(context);
-                nav.pop();
-                showSubCard(nav.context, sub.id);
-              },
+            // at the very edge, with room to touch around it
+            Transform.translate(
+              offset: const Offset(13, 0),
+              child: NIconButton(
+                icon: Icons.chevron_right_rounded,
+                label: 'Подробнее о подписке',
+                size: 18,
+                color: p.text2,
+                onPressed: () {
+                  final nav = Navigator.of(context);
+                  nav.pop();
+                  showSubCard(nav.context, sub.id);
+                },
+              ),
             ),
           ],
         ),
@@ -230,7 +242,7 @@ class _SubCard extends ConsumerWidget {
     if (sub == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Text('Подписка удалена', style: ns(14, FontWeight.w500, p.text2)),
+        child: Text('Подписка удалена', style: ns(14, FontWeight.w400, p.text2)),
       );
     }
     final active = ref.watch(activeSubscriptionProvider)?.id == sub.id;
@@ -238,29 +250,37 @@ class _SubCard extends ConsumerWidget {
     final summary = summarize(sub);
     final link = sub.url != null;
     final version = ref.watch(bootProvider).version;
-    final connected = ref.watch(vpnStateProvider) == VpnState.connected;
 
-    Widget row(String title, Widget value, {VoidCallback? onTap, bool last = false}) => InkWell(
+    Widget row(String title, Widget value, {VoidCallback? onTap, bool chevron = true, bool last = false}) => InkWell(
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: 43),
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
           border: last ? null : Border(bottom: BorderSide(color: p.divider)),
         ),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(title, style: ns(14, FontWeight.w500, p.text2)),
+            Flexible(child: Text(title, style: ns(13.5, FontWeight.w400, p.text2))),
             const SizedBox(width: 12),
-            Expanded(
-              child: Align(alignment: Alignment.centerRight, child: value),
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(child: value),
+                  if (onTap != null && chevron) ...[
+                    const SizedBox(width: 3),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: p.text2),
+                  ],
+                ],
+              ),
             ),
-            if (onTap != null) Icon(Icons.chevron_right_rounded, size: 18, color: p.text2),
           ],
         ),
       ),
     );
-    final strong = ns(14, FontWeight.w700, p.text);
+    final strong = ns(13.5, FontWeight.w600, p.text);
 
     final expire = sub.expire;
     final String expireText;
@@ -304,7 +324,7 @@ class _SubCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              TrafficRing(sub: sub, connected: connected && active),
+              TrafficRing(sub: sub),
               const SizedBox(width: 18),
               Expanded(
                 child: Column(
@@ -322,13 +342,13 @@ class _SubCard extends ConsumerWidget {
                         serversLabel(sub.servers.length),
                         if (link && sub.client != PanelClient.orbit) 'через ${clientName(sub.client)}',
                       ].join(' · '),
-                      style: ns(12.5, FontWeight.w500, p.text2),
+                      style: ns(12.5, FontWeight.w400, p.text2),
                     ),
                     const SizedBox(height: 8),
                     if (active)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: p.accentA(.16), borderRadius: BorderRadius.circular(7)),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(color: p.accentA(.14), borderRadius: BorderRadius.circular(11)),
                         child: Text('активна', style: ns(11.5, FontWeight.w700, p.accent)),
                       )
                     else
@@ -357,21 +377,24 @@ class _SubCard extends ConsumerWidget {
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 22),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final (icon, label, onTap) in actions)
                   Expanded(
                     child: InkWell(
                       onTap: onTap,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
                         child: Column(
                           children: [
                             Container(
                               width: 52,
                               height: 52,
-                              decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(14)),
+                              decoration: BoxDecoration(
+                                color: p.surfaceHighest,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
                               child: label == 'Обновить' && updating
                                   ? Center(
                                       child: SizedBox.square(
@@ -379,14 +402,12 @@ class _SubCard extends ConsumerWidget {
                                         child: CircularProgressIndicator(strokeWidth: 2, color: p.accent),
                                       ),
                                     )
-                                  : Icon(icon, size: 21, color: p.text),
+                                  : Icon(icon, size: 23, color: p.text),
                             ),
                             const SizedBox(height: 7),
-                            Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ns(12, FontWeight.w700, p.text),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(label, maxLines: 1, style: ns(11.5, FontWeight.w600, p.text)),
                             ),
                           ],
                         ),
@@ -396,18 +417,16 @@ class _SubCard extends ConsumerWidget {
               ],
             ),
           ],
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           row('Действует до', Text(expireText, style: strong.copyWith(color: expireColor))),
           row('Скачано / отдано', Text('${_gb(sub.download)} / ${_gb(sub.upload)} ГБ', style: strong), last: !link),
           if (link) ...[
             row('Обновлена', Text(agoLabel(sub.updatedAt), style: strong)),
             row(
               'Автообновление',
-              NSwitch(
-                value: sub.autoUpdate,
-                onChanged: (v) => ref.read(subscriptionsProvider.notifier).setAutoUpdate(sub.id, v),
-              ),
-              onTap: null,
+              NSwitch(value: sub.autoUpdate),
+              chevron: false,
+              onTap: () => ref.read(subscriptionsProvider.notifier).setAutoUpdate(sub.id, !sub.autoUpdate),
             ),
             if (sub.autoUpdate)
               row(
@@ -417,10 +436,12 @@ class _SubCard extends ConsumerWidget {
               ),
             row('Клиент для подписки', Text(clientLabel(sub.client, version), style: strong), last: true),
           ],
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           NOutlineButton(
             label: 'Удалить подписку',
             danger: true,
+            height: 48,
+            radius: 14,
             onPressed: () async {
               final ok = await confirmDelete(context, sub);
               if (!ok) return;
@@ -450,13 +471,11 @@ Future<bool> confirmDelete(BuildContext context, Subscription sub) async =>
     false;
 
 /// The ring of traffic used, with the gigabytes in it; grey and «из ∞» when unlimited. In winter,
-/// 25 lamps, the used share of them lit.
+/// 25 lamps on a wire, the used share of them lit.
 class TrafficRing extends StatelessWidget {
-  const TrafficRing({super.key, required this.sub, this.connected = true, this.size = 100});
+  const TrafficRing({super.key, required this.sub});
 
   final Subscription sub;
-  final bool connected;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -464,22 +483,29 @@ class TrafficRing extends StatelessWidget {
     final unlimited = sub.total <= 0;
     final summary = summarize(sub);
     final used = gigabytes(sub.used);
+    final size = p.winter ? 120.0 : 112.0;
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(
         painter: _RingPainter(
           ratio: unlimited ? 0 : summary.ratio,
-          color: unlimited ? p.text3 : (summary.daysLow ? p.warning : p.accent),
+          color: summary.daysLow ? p.warning : p.accent,
           track: p.surfaceHighest,
           lamps: p.winter,
         ),
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(used, style: ns(20, FontWeight.w800, p.text)),
-              Text(unlimited ? 'из ∞' : 'из ${formatSize(sub.total)}', style: ns(10.5, FontWeight.w500, p.text2)),
-            ],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: size * .62),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(used, style: ns(22, FontWeight.w800, p.text)),
+                  Text(unlimited ? 'из ∞' : 'из ${formatSize(sub.total)}', style: ns(11, FontWeight.w400, p.text2)),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -498,37 +524,59 @@ class _RingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final r = size.width / 2 - 6;
+    final k = size.width / (lamps ? 120 : 112);
     if (lamps) {
+      canvas.drawCircle(
+        c,
+        48 * k,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8 * k
+          ..color = const Color(0xFF3C7A6C),
+      );
       const n = 25;
-      final lit = (ratio * n).round();
+      final lit = ratio <= 0 ? 0 : (ratio.clamp(0, 1) * n).ceil();
+      Offset at(int i) => c + Offset.fromDirection(-math.pi / 2 + 2 * math.pi * i / n, 48 * k);
+      const glow = Color(0xFFFFB64D);
+      for (var i = 0; i < lit; i++) {
+        canvas.drawCircle(
+          at(i),
+          11 * k,
+          Paint()
+            ..shader = RadialGradient(
+              colors: [glow.withValues(alpha: .75), glow.withValues(alpha: .25), glow.withValues(alpha: 0)],
+              stops: const [0, .5, 1],
+            ).createShader(Rect.fromCircle(center: at(i), radius: 11 * k)),
+        );
+      }
       for (var i = 0; i < n; i++) {
-        final a = -math.pi / 2 + 2 * math.pi * i / n;
-        final at = c + Offset(math.cos(a), math.sin(a)) * r;
-        final on = i < lit;
-        if (on) {
+        if (i < lit) {
+          canvas.drawCircle(at(i), 4.3 * k, Paint()..color = const Color(0xFFFFD27A));
+          canvas.drawCircle(at(i) - Offset(1.1, 1.2) * k, 1.4 * k, Paint()..color = const Color(0xFFFFF8E3));
+        } else {
+          canvas.drawCircle(at(i), 3.9 * k, Paint()..color = const Color(0xFF3A4C78));
           canvas.drawCircle(
-            at,
-            5.5,
+            at(i),
+            3.9 * k,
             Paint()
-              ..color = const Color(0xFFFFC766).withValues(alpha: .45)
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = k
+              ..color = const Color(0xFF50649A),
           );
         }
-        canvas.drawCircle(at, 3.4, Paint()..color = on ? const Color(0xFFFFD27A) : const Color(0xFF3A4C78));
       }
       return;
     }
     final stroke = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 7
+      ..strokeWidth = 9 * k
       ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(c, r, stroke..color = track);
+    canvas.drawCircle(c, 44 * k, stroke..color = track);
     if (ratio > 0) {
       canvas.drawArc(
-        Rect.fromCircle(center: c, radius: r),
+        Rect.fromCircle(center: c, radius: 44 * k),
         -math.pi / 2,
-        2 * math.pi * ratio,
+        2 * math.pi * ratio.clamp(0, 1),
         false,
         stroke..color = color,
       );
@@ -612,13 +660,15 @@ class _NextAddSheetState extends ConsumerState<NextAddSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Новая подписка', style: ns(18, FontWeight.w700, p.text)),
-          const SizedBox(height: 16),
-          Text('Ссылка', style: ns(12, FontWeight.w500, p.text2)),
+          const SizedBox(height: 18),
+          Text('Ссылка', style: ns(12, FontWeight.w400, p.text2)),
           const SizedBox(height: 8),
           NField(
             controller: _controller,
             hint: 'https://sub.example.com/…',
             mono: true,
+            size: 13,
+            semantics: 'Ссылка',
             maxLines: 3,
             fill: p.background,
             autofocus: widget.initial == null,
@@ -630,9 +680,14 @@ class _NextAddSheetState extends ConsumerState<NextAddSheet> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
-            Text(_error!, style: ns(12.5, FontWeight.w500, p.danger, height: 1.4)),
+            Text(
+              _error!,
+              maxLines: 8,
+              overflow: TextOverflow.ellipsis,
+              style: ns(12.5, FontWeight.w400, p.danger, height: 1.4),
+            ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Row(
             children: [
               Expanded(
@@ -641,7 +696,7 @@ class _NextAddSheetState extends ConsumerState<NextAddSheet> {
                   icon: Icons.content_paste_rounded,
                   onPressed: () async {
                     final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
-                    if (clip != null && clip.isNotEmpty) setState(() => _controller.text = clip);
+                    if (mounted && clip != null && clip.isNotEmpty) setState(() => _controller.text = clip);
                   },
                 ),
               ),
@@ -658,7 +713,7 @@ class _NextAddSheetState extends ConsumerState<NextAddSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           InkWell(
             onTap: () => setState(() => _autoUpdate = !_autoUpdate),
             child: Row(
@@ -667,16 +722,16 @@ class _NextAddSheetState extends ConsumerState<NextAddSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Автообновление', style: ns(15, FontWeight.w700, p.text)),
+                      Text('Автообновление', style: ns(15, FontWeight.w600, p.text)),
                       const SizedBox(height: 2),
                       Text(
                         _autoUpdate ? everyHoursLabel(_updateHours) : 'Выключено',
-                        style: ns(12, FontWeight.w500, p.text2),
+                        style: ns(12, FontWeight.w400, p.text2),
                       ),
                     ],
                   ),
                 ),
-                IgnorePointer(child: NSwitch(value: _autoUpdate)),
+                ExcludeSemantics(child: NSwitch(value: _autoUpdate)),
               ],
             ),
           ),
@@ -684,10 +739,13 @@ class _NextAddSheetState extends ConsumerState<NextAddSheet> {
             duration: motion(context, const Duration(milliseconds: 200)),
             alignment: Alignment.topCenter,
             child: _autoUpdate
-                ? HoursSlider(hours: _updateHours, onChanged: (h) => setState(() => _updateHours = h))
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: HoursSlider(hours: _updateHours, onChanged: (h) => setState(() => _updateHours = h)),
+                  )
                 : const SizedBox(width: double.infinity),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           NPrimaryButton(label: 'Добавить', loading: _adding, onPressed: empty ? null : _submit),
         ],
       ),
@@ -695,7 +753,7 @@ class _NextAddSheetState extends ConsumerState<NextAddSheet> {
   }
 }
 
-/// 1 to 24 hours, with the marks under the track.
+/// 1 to 24 hours, with the marks under the track, each under its place.
 class HoursSlider extends StatelessWidget {
   const HoursSlider({super.key, required this.hours, required this.onChanged});
 
@@ -703,52 +761,31 @@ class HoursSlider extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.np;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              activeTrackColor: p.accent,
-              inactiveTrackColor: p.surfaceHighest,
-              thumbColor: p.accent,
-              overlayShape: SliderComponentShape.noOverlay,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
-              showValueIndicator: ShowValueIndicator.onDrag,
-              valueIndicatorColor: p.surfaceHighest,
-              valueIndicatorTextStyle: ns(12, FontWeight.w700, p.text),
-              tickMarkShape: SliderTickMarkShape.noTickMark,
-            ),
-            child: Slider(
-              value: hours.clamp(1, 24).toDouble(),
-              min: 1,
-              max: 24,
-              divisions: 23,
-              label: '$hours ч',
-              onChanged: (v) => onChanged(v.round()),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 14,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      NSlider(value: hours, min: 1, max: 24, label: '$hours ч', onChanged: onChanged),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+        child: LayoutBuilder(
+          builder: (context, box) => SizedBox(
+            height: lineOf(context, 11),
             child: Stack(
+              clipBehavior: Clip.none,
               children: [
                 for (final h in const [1, 6, 12, 18, 24])
-                  Align(
-                    alignment: Alignment(-1 + 2 * (h - 1) / 23, 0),
-                    child: Text('$h ч', style: ns(11, FontWeight.w500, p.text2)),
+                  Positioned(
+                    left: box.maxWidth * (h - 1) / 23 - 30,
+                    width: 60,
+                    child: Text('$h ч', textAlign: TextAlign.center, style: ns(11, FontWeight.w400, context.np.text2)),
                   ),
               ],
             ),
           ),
-        ],
+        ),
       ),
-    );
-  }
+    ],
+  );
 }
 
 // --- the update interval ---
@@ -779,11 +816,11 @@ class _HoursSheetState extends ConsumerState<_HoursSheet> {
         const SizedBox(height: 4),
         Text(
           '${widget.sub.name} · ${everyHoursLabel(_hours).toLowerCase()}',
-          style: ns(12.5, FontWeight.w500, p.text2),
+          style: ns(12.5, FontWeight.w400, p.text2),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         HoursSlider(hours: _hours, onChanged: (h) => setState(() => _hours = h)),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         NPrimaryButton(
           label: 'Сохранить',
           onPressed: () async {

@@ -14,6 +14,7 @@ import 'package:orbit/ui/next/palette.dart';
 import 'package:orbit/ui/next/qwdtt.dart';
 import 'package:orbit/ui/next/subs.dart';
 import 'package:orbit/ui/next/winter_bits.dart';
+import 'package:orbit/ui/next/winter_home.dart';
 import 'package:orbit/util/errors.dart';
 import 'package:orbit/util/log_lines.dart';
 import 'package:orbit/widgets/orbit_button.dart';
@@ -186,7 +187,7 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
       (
         'kill switch без vpn нет интернета',
         _QuickTile(
-          icon: Icons.lock_outline_rounded,
+          icon: Icons.verified_user_outlined,
           title: 'Kill Switch',
           subtitle: 'Без VPN нет интернета',
           value: s.killSwitch,
@@ -221,7 +222,7 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
         'Подключение',
         'маршрутизация обход ru всё через vpn правила',
         (last) => NRow(
-          icon: Icons.alt_route_rounded,
+          icon: Icons.route_outlined,
           iconColor: _routingColor,
           title: 'Маршрутизация',
           subtitle: panel.routing ? 'Сейчас — из подписки' : null,
@@ -234,7 +235,7 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
         'Подключение',
         'приложения через vpn раздельное туннелирование',
         (last) => NRow(
-          icon: Icons.apps_rounded,
+          icon: Icons.grid_view_rounded,
           iconColor: _appsColor,
           title: 'Приложения через VPN',
           value: appsValue(s),
@@ -246,7 +247,7 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
         'Сеть',
         'dns ${s.dnsChoice.label} ${s.dnsChoice.subtitle}',
         (last) => NRow(
-          icon: Icons.dns_outlined,
+          icon: Icons.language_rounded,
           iconColor: _dnsColor,
           title: 'DNS',
           subtitle: panel.dns ? 'Сейчас — из подписки' : null,
@@ -272,7 +273,7 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
         'Сеть',
         'пинг ${s.pingType.label} тайм-аут url-тест',
         (last) => NRow(
-          icon: Icons.speed_rounded,
+          icon: Icons.bolt_rounded,
           iconColor: p.warning,
           title: 'Пинг',
           value: s.pingType.label.replaceFirst('via ', ''),
@@ -284,7 +285,7 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
         'Звонки ВК',
         'qwdtt звонки вк вход потоки капча хеши',
         (last) => NRow(
-          icon: Icons.phone_in_talk_outlined,
+          icon: Icons.call_outlined,
           iconColor: _qwdttColor,
           title: 'qWDTT',
           subtitle: 'Вход, потоки, капча, хеши',
@@ -301,7 +302,8 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
           iconColor: _formatsColor,
           title: 'Форматы подписок',
           subtitle: 'Ссылки, JSON, Happ, INCY, qWDTT',
-          trailing: const _NewBadge(),
+          trailing: const _Badge('новое'),
+          chevron: true,
           last: last,
           onTap: () => push<void>(context, const NFormatsPage()),
         ),
@@ -310,7 +312,8 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
         'Приложение',
         'оформление интерфейс цвет кнопка новогодний классический',
         (last) => NRow(
-          icon: Icons.palette_outlined,
+          icon: Icons.contrast_rounded,
+          dot: true,
           iconColor: _lookColor,
           title: 'Оформление',
           value: '${s.uiStyle.label} · ${buttonStyleName(s.buttonStyle, s.uiStyle)}',
@@ -322,7 +325,7 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
         'Приложение',
         'логи ошибки журнал',
         (last) => NRow(
-          icon: Icons.receipt_long_outlined,
+          icon: Icons.article_outlined,
           iconColor: _greyColor,
           title: 'Логи',
           last: last,
@@ -353,50 +356,87 @@ class _NextSettingsPageState extends ConsumerState<NextSettingsPage> {
       if (match('${e.group} ${e.words}')) (groups[e.group] ??= []).add(e);
     }
 
+    final winter = p.winter;
+    final gap = winter ? 15.0 : 18.0;
+    final snow = winter && s.snow && ref.watch(vpnStateProvider) == VpnState.connected;
     return NPage(
       title: 'Настройки',
+      garland: PageGarland.big,
+      behind: snow ? const SnowFall() : null,
+      padding: EdgeInsets.fromLTRB(16, 8, 16, winter && q.isEmpty ? 0 : 28),
       children: [
         NSearch(controller: _search, hint: 'Поиск по настройкам', onChanged: (v) => setState(() => _query = v)),
-        if (shownTiles.isNotEmpty || showWide) ...[
-          const SizedBox(height: 18),
-          if (shownTiles.isNotEmpty)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        if (shownTiles.isNotEmpty || showWide) SizedBox(height: gap),
+        if (shownTiles.isNotEmpty)
+          // both as tall as the taller one
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (i, t) in shownTiles.indexed) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: t)],
                 if (shownTiles.length == 1) ...[const SizedBox(width: 10), const Expanded(child: SizedBox())],
               ],
             ),
-          if (shownTiles.isNotEmpty && showWide) const SizedBox(height: 10),
-          if (showWide) wideTile.$2,
-        ],
+          ),
+        if (shownTiles.isNotEmpty && showWide) const SizedBox(height: 10),
+        if (showWide) wideTile.$2,
         for (final e in groups.entries)
           NGroup(
             title: e.key,
+            cap: true,
+            top: gap,
+            gap: 8,
             children: [for (final (i, entry) in e.value.indexed) entry.build(i == e.value.length - 1)],
           ),
         if (q.isNotEmpty && groups.isEmpty && shownTiles.isEmpty && !showWide)
           Padding(
             padding: const EdgeInsets.only(top: 40),
-            child: Text('Ничего не нашлось', textAlign: TextAlign.center, style: ns(14, FontWeight.w500, p.text2)),
+            child: Text('Ничего не нашлось', textAlign: TextAlign.center, style: ns(14, FontWeight.w400, p.text2)),
           ),
         if (q.isEmpty) ...[
-          const SizedBox(height: 26),
-          Text(
-            'Orbit ${boot.version}${boot.build.isEmpty ? '' : ' · сборка ${boot.build}'}',
-            textAlign: TextAlign.center,
-            style: ns(12.5, FontWeight.w500, p.text3),
-          ),
-          const SizedBox(height: 10),
+          SizedBox(height: gap + 8),
+          Center(child: OrbitLogo(size: 28, color: p.accent)),
+          const SizedBox(height: 6),
+          Text('Orbit ${boot.version}', textAlign: TextAlign.center, style: ns(13, FontWeight.w700, p.text)),
+          const SizedBox(height: 6),
           Center(
-            child: NTonalButton(
-              label: 'Проверить обновления',
-              icon: Icons.system_update_alt_rounded,
-              onPressed: _checking ? null : _checkUpdates,
+            child: SizedBox(
+              height: 44,
+              child: TextButton(
+                onPressed: _checking ? null : _checkUpdates,
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                child: _checking
+                    ? SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent))
+                    : Text('Проверить обновления', style: ns(13, FontWeight.w700, p.accent)),
+              ),
             ),
           ),
+          if (winter) const _SettingsLand(),
         ],
       ],
+    );
+  }
+}
+
+/// The winter land the page ends with, from edge to edge of the screen.
+class _SettingsLand extends StatelessWidget {
+  const _SettingsLand();
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final k = w / 390;
+    // the ground goes down past the end of the page, as past the bottom of the screen
+    return SizedBox(
+      height: 232 * k,
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minWidth: w,
+        maxWidth: w,
+        minHeight: 304 * k,
+        maxHeight: 304 * k,
+        child: const WinterLand(),
+      ),
     );
   }
 }
@@ -411,18 +451,21 @@ String buttonStyleName(PowerButtonStyle style, UiStyle ui) => ui == UiStyle.newY
         PowerButtonStyle.flower => 'Ромашка',
       };
 
-class _NewBadge extends StatelessWidget {
-  const _NewBadge();
+/// «новое», «бета».
+class _Badge extends StatelessWidget {
+  const _Badge(this.text);
+
+  final String text;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-    decoration: BoxDecoration(color: context.np.accentA(.16), borderRadius: BorderRadius.circular(6)),
-    child: Text('новое', style: ns(11, FontWeight.w700, context.np.accent)),
+    decoration: BoxDecoration(color: context.np.accentA(.14), borderRadius: BorderRadius.circular(6)),
+    child: Text(text, style: ns(11, FontWeight.w700, context.np.accent)),
   );
 }
 
-/// A quick tile: on, the accent at 14 % with a 45 % border.
+/// A quick tile: an icon and a switch over the text, or all in one line when [wide].
 class _QuickTile extends StatelessWidget {
   const _QuickTile({
     required this.icon,
@@ -444,57 +487,42 @@ class _QuickTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.np;
     final text = Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: ns(14, FontWeight.w700, p.text)),
+        wide
+            ? Text(title, style: ns(14, FontWeight.w700, p.text))
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(title, maxLines: 1, style: ns(14, FontWeight.w700, p.text)),
+              ),
         const SizedBox(height: 2),
-        Text(subtitle, style: ns(11.5, FontWeight.w500, value ? NextPalette.tileOnText : p.text2, height: 1.3)),
+        Text(subtitle, style: ns(11.5, FontWeight.w400, value ? p.softText : p.text2, height: 1.3)),
       ],
     );
-    final iconWidget = Icon(icon, size: 22, color: value ? p.accent : p.text2);
-    final switchWidget = IgnorePointer(
-      child: NSwitch(value: value, onChanged: (_) {}),
-    );
-    return Capped(
-      seed: seedOf(title),
-      child: Semantics(
-        toggled: value,
-        button: true,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(18),
-            child: AnimatedContainer(
-              duration: motion(context, const Duration(milliseconds: 200)),
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-              decoration: BoxDecoration(
-                color: value ? p.accentA(.14) : p.surface,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: value ? p.accentA(.45) : p.divider),
-              ),
-              child: wide
-                  ? Row(
-                      children: [
-                        iconWidget,
-                        const SizedBox(width: 12),
-                        Expanded(child: text),
-                        const SizedBox(width: 8),
-                        switchWidget,
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [iconWidget, const Spacer(), switchWidget]),
-                        const SizedBox(height: 10),
-                        text,
-                      ],
-                    ),
+    final picture = Icon(icon, size: 23, color: value ? p.accent : p.text2);
+    final toggle = ExcludeSemantics(child: NSwitch(value: value));
+    return NTile(
+      value: value,
+      onTap: onTap,
+      child: wide
+          ? Row(
+              children: [
+                picture,
+                const SizedBox(width: 12),
+                Expanded(child: text),
+                const SizedBox(width: 12),
+                toggle,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [picture, const Spacer(), toggle]),
+                const SizedBox(height: 10),
+                text,
+              ],
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -510,80 +538,212 @@ class NLookPage extends ConsumerWidget {
     final notifier = ref.read(settingsProvider.notifier);
     final newYear = s.uiStyle == UiStyle.newYear;
     final p = context.np;
+    Widget block(String title, List<Widget> children) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [NGroupTitle(title), ...children]);
+    const gap = SizedBox(height: 18);
+    final color = block('Цвет', const [AccentPicker()]);
+    final button = block('Кнопка включения', [_ButtonStyles(current: s.buttonStyle, newYear: newYear)]);
     return NPage(
       title: 'Оформление',
+      garland: PageGarland.big,
       children: [
-        const NGroupTitle('Интерфейс'),
-        InterfacePicker(current: s.uiStyle, onPick: (style) => applyUiStyle(context, ref, style)),
-        const SizedBox(height: 8),
-        const NNote('Меняется сразу. Подключение и подписки не трогаются.'),
+        block('Интерфейс', [
+          InterfacePicker(current: s.uiStyle, onPick: (style) => applyUiStyle(context, ref, style)),
+          if (!newYear) ...const [SizedBox(height: 9), NNote('Меняется сразу. Подключение и подписки не трогаются.')],
+        ]),
+        gap,
         if (newYear) ...[
-          const SizedBox(height: 18),
-          const NGroupTitle('Праздник'),
-          NCard(
-            cap: true,
-            seed: 5,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Гирлянда', style: ns(15, FontWeight.w600, p.text)),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
+          block('Праздник', [
+            NCard(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Гирлянда', style: ns(15, FontWeight.w600, p.text)),
+                  const SizedBox(height: 9),
+                  Row(
                     children: [
-                      for (final g in GarlandColors.values)
-                        NChip(
-                          label: g.label,
-                          selected: s.garland == g,
-                          onTap: () => notifier.change((s) => s.copyWith(garland: g)),
+                      for (final (i, g) in GarlandColors.values.indexed) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(
+                          child: _GarlandCard(
+                            garland: g,
+                            selected: s.garland == g,
+                            onTap: () => notifier.change((s) => s.copyWith(garland: g)),
+                          ),
                         ),
+                      ],
                     ],
                   ),
-                ),
-                Divider(height: 1, indent: 14, color: p.divider),
-                NSwitchRow(
-                  title: 'Снег',
-                  subtitle: 'Идёт, пока VPN включён',
-                  value: s.snow,
-                  onChanged: (v) => notifier.change((s) => s.copyWith(snow: v)),
-                ),
-                NSwitchRow(
-                  title: 'Убрать после праздников',
-                  subtitle: '15 января вернётся прежний интерфейс',
-                  value: s.newYearUntilHolidaysEnd,
-                  last: true,
-                  onChanged: (v) => notifier.change((s) => s.copyWith(newYearUntilHolidaysEnd: v)),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Divider(height: 1, thickness: 1, color: p.divider),
+                  NSwitchRow(
+                    title: 'Снег',
+                    subtitle: 'Идёт, пока VPN включён',
+                    value: s.snow,
+                    onChanged: (v) => notifier.change((s) => s.copyWith(snow: v)),
+                  ),
+                  NSwitchRow(
+                    title: 'Убрать после праздников',
+                    subtitle: '15 января вернётся прежний интерфейс',
+                    value: s.newYearUntilHolidaysEnd,
+                    last: true,
+                    onChanged: (v) => notifier.change((s) => s.copyWith(newYearUntilHolidaysEnd: v)),
+                  ),
+                ],
+              ),
             ),
-          ),
-          NGroupTitle('Кнопка включения').withTop(18),
-          _ButtonStyles(current: s.buttonStyle, newYear: true),
-          NGroupTitle('Цвет').withTop(18),
-          const AccentPicker(),
+          ]),
+          gap,
+          button,
+          gap,
+          color,
         ] else ...[
-          NGroupTitle('Цвет').withTop(18),
-          const AccentPicker(),
-          NGroupTitle('Кнопка включения').withTop(18),
-          _ButtonStyles(current: s.buttonStyle, newYear: false),
+          color,
+          gap,
+          button,
         ],
       ],
     );
   }
 }
 
-extension on Widget {
-  Widget withTop(double top) => Padding(
-    padding: EdgeInsets.only(top: top),
-    child: this,
-  );
+/// «Тёплая», «Цветная», «В цвет Orbit»: three lamps of the garland and its name.
+class _GarlandCard extends StatelessWidget {
+  const _GarlandCard({required this.garland, required this.selected, required this.onTap});
+
+  final GarlandColors garland;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.np;
+    final lamps = garlandColors(garland);
+    final shown = switch (garland) {
+      GarlandColors.multi => const [LampColor.red, LampColor.blue, LampColor.pink],
+      _ => [lamps.first, lamps.first, lamps.first],
+    };
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? p.tint : const Color(0xFF121C35),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: selected ? p.accent : p.divider, width: 1.4),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            height: 58,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final (i, lamp) in shown.indexed)
+                      Container(
+                        width: 9,
+                        height: 9,
+                        margin: EdgeInsets.only(left: i == 0 ? 0 : 5),
+                        decoration: BoxDecoration(
+                          color: lamp.color,
+                          shape: BoxShape.circle,
+                          boxShadow: [BoxShadow(color: lamp.glow, blurRadius: 8)],
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(garland.label, style: ns(12, FontWeight.w700, selected ? p.accent : p.text)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A card of Оформление: a picture and a name with a tick when picked.
+class _LookCard extends StatelessWidget {
+  const _LookCard({
+    required this.selected,
+    required this.onTap,
+    required this.padding,
+    required this.picture,
+    required this.name,
+    this.hint,
+    this.size = 13,
+    this.gap = 9,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+  final EdgeInsets padding;
+  final Widget picture;
+  final String name;
+  final String? hint;
+  final double size;
+
+  /// From the picture to the name.
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.np;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? p.tint : p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: selected ? p.accent : p.divider, width: 1.6),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: padding,
+            child: Column(
+              children: [
+                picture,
+                SizedBox(height: gap),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    children: [
+                      Text(name, style: ns(size, FontWeight.w700, selected ? p.accent : p.text)),
+                      if (selected) ...[
+                        SizedBox(width: size > 13 ? 5 : 3),
+                        Icon(Icons.check_rounded, size: size + 2, color: p.accent),
+                      ],
+                    ],
+                  ),
+                ),
+                if (hint != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    hint!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ns(11.5, FontWeight.w400, selected ? p.softText : p.text2),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Three cards with little pictures: Новый, Классический, Новогодний.
@@ -594,191 +754,38 @@ class InterfacePicker extends StatelessWidget {
   final ValueChanged<UiStyle> onPick;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.np;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (i, style) in UiStyle.values.indexed) ...[
-          if (i > 0) const SizedBox(width: 10),
-          Expanded(
-            child: Semantics(
-              selected: style == current,
-              button: true,
-              child: Material(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(18),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => onPick(style),
-                  child: AnimatedContainer(
-                    duration: motion(context, const Duration(milliseconds: 200)),
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: style == current ? p.accent : p.divider,
-                        width: style == current ? 1.6 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        AspectRatio(
-                          aspectRatio: .72,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: CustomPaint(painter: _MiniPainter(style, p.accent)),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            style.label,
-                            maxLines: 1,
-                            style: ns(13.5, FontWeight.w700, style == current ? p.accent : p.text),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          style.hint,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ns(11, FontWeight.w500, p.text2),
-                        ),
-                      ],
-                    ),
-                  ),
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final (i, style) in UiStyle.values.indexed) ...[
+        if (i > 0) const SizedBox(width: 9),
+        Expanded(
+          child: _LookCard(
+            selected: style == current,
+            onTap: () => onPick(style),
+            padding: const EdgeInsets.fromLTRB(5.6, 10.6, 5.6, 12.6),
+            name: style.label,
+            hint: style.hint,
+            picture: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: WinterSvg(
+                  switch (style) {
+                    UiStyle.modern => 'look_modern',
+                    UiStyle.classic => 'look_classic',
+                    UiStyle.newYear => 'look_winter',
+                  },
+                  width: 90,
+                  height: 150,
                 ),
               ),
             ),
           ),
-        ],
-      ],
-    );
-  }
-}
-
-/// A little phone with each interface's home screen.
-class _MiniPainter extends CustomPainter {
-  _MiniPainter(this.style, this.accent);
-
-  final UiStyle style;
-  final Color accent;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final winter = style == UiStyle.newYear;
-    final bg = winter ? const Color(0xFF0F1830) : const Color(0xFF111214);
-    final surface = winter ? const Color(0xFF17223C) : const Color(0xFF1C1D20);
-    final high = winter ? const Color(0xFF2D3F6A) : const Color(0xFF2A2B2F);
-    canvas.drawRect(Offset.zero & size, Paint()..color = bg);
-    if (winter) {
-      canvas.drawRect(
-        Offset.zero & size,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: NextPalette.winterSky,
-            stops: [0, .45, 1],
-          ).createShader(Offset.zero & size),
-      );
-    }
-    // the subscription card
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * .1, h * .1, w * .8, h * .14), const Radius.circular(5)),
-      Paint()..color = surface,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * .16, h * .19, w * .4, 2), const Radius.circular(1)),
-      Paint()..color = accent,
-    );
-    final c = Offset(w / 2, h * .46);
-    final r = w * .17;
-    if (winter) {
-      final wire = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = const Color(0xFF3C7A6C);
-      canvas.drawPath(
-        Path()
-          ..moveTo(0, h * .28)
-          ..quadraticBezierTo(w * .27, h * .34, w / 2, c.dy - r - 4)
-          ..quadraticBezierTo(w * .73, h * .34, w, h * .28),
-        wire,
-      );
-      const lamps = [Color(0xFFFFC766), Color(0xFFFF6B6B), Color(0xFF5BE0A8), Color(0xFF6FA8F5)];
-      for (var i = 0; i < 4; i++) {
-        final t = (i + .6) / 4.4;
-        final x = w / 2 * t;
-        final y = h * .28 + (c.dy - r - 4 - h * .28) * t * t + 4 * t * (1 - t);
-        canvas.drawCircle(Offset(x, y + 2), 1.8, Paint()..color = lamps[i]);
-        canvas.drawCircle(Offset(w - x, y + 2), 1.8, Paint()..color = lamps[(i + 2) % 4]);
-      }
-      canvas.drawCircle(
-        c,
-        r,
-        Paint()
-          ..shader = RadialGradient(
-            center: const Alignment(-.28, -.46),
-            radius: 1.2,
-            colors: [Color.lerp(accent, Colors.white, .6)!, accent, Color.lerp(accent, Colors.black, .5)!],
-          ).createShader(Rect.fromCircle(center: c, radius: r)),
-      );
-      // snow on the ground
-      canvas.drawPath(
-        Path()
-          ..moveTo(0, h * .78)
-          ..quadraticBezierTo(w * .4, h * .72, w, h * .77)
-          ..lineTo(w, h)
-          ..lineTo(0, h)
-          ..close(),
-        Paint()..color = const Color(0xFFC0D1EE),
-      );
-    } else {
-      canvas.drawCircle(c, r * 1.35, Paint()..color = accent.withValues(alpha: .12));
-      canvas.drawCircle(c, r, Paint()..color = high);
-      canvas.drawCircle(
-        c,
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4
-          ..color = accent,
-      );
-    }
-    if (style == UiStyle.classic) {
-      // the tab bar
-      canvas.drawRect(Rect.fromLTWH(0, h * .88, w, h * .12), Paint()..color = surface);
-      for (var i = 0; i < 3; i++) {
-        canvas.drawCircle(Offset(w * (.22 + .28 * i), h * .94), 2.4, Paint()..color = i == 0 ? accent : high);
-      }
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(w * .1, h * .7, w * .8, h * .1), const Radius.circular(5)),
-        Paint()..color = surface,
-      );
-    } else {
-      // the sheet
-      canvas.drawRRect(
-        RRect.fromRectAndCorners(
-          Rect.fromLTWH(0, h * .8, w, h * .2),
-          topLeft: const Radius.circular(8),
-          topRight: const Radius.circular(8),
         ),
-        Paint()..color = winter ? const Color(0xFF17223C) : surface,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(w * .42, h * .82, w * .16, 2), const Radius.circular(1)),
-        Paint()..color = high,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MiniPainter old) => old.style != style || old.accent != accent;
+      ],
+    ],
+  );
 }
 
 /// The accent presets and a custom hue.
@@ -792,63 +799,36 @@ class AccentPicker extends ConsumerWidget {
     void set(Color c) => ref.read(settingsProvider.notifier).change((s) => s.copyWith(accent: c.toARGB32()));
     final custom = !accentPresets.any((e) => e.$1 == accent);
     return NCard(
-      cap: true,
-      seed: 9,
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 14),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, box) {
-              final perRow = math.max(1, ((box.maxWidth + 6) / 50).floor());
-              final gap = perRow > 1 ? (box.maxWidth - perRow * 44) / (perRow - 1) : 0.0;
-              return Wrap(
-                spacing: gap,
-                runSpacing: 6,
-                children: [
-                  for (final (color, name) in accentPresets)
-                    Semantics(
-                      label: name,
-                      selected: color == accent,
-                      button: true,
-                      child: InkResponse(
-                        onTap: () => set(color),
-                        radius: 24,
-                        child: AnimatedContainer(
-                          duration: motion(context, const Duration(milliseconds: 180)),
-                          width: 44,
-                          height: 44,
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: color == accent ? color : Colors.transparent, width: 2),
+          for (var row = 0; row < accentPresets.length; row += 5)
+            Row(
+              children: [
+                for (var i = row; i < row + 5; i++)
+                  Expanded(
+                    child: i >= accentPresets.length
+                        ? const SizedBox(height: 44)
+                        : _Swatch(
+                            color: accentPresets[i].$1,
+                            name: accentPresets[i].$2,
+                            selected: accentPresets[i].$1 == accent,
+                            onTap: () => set(accentPresets[i].$1),
                           ),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                            child: color == accent
-                                ? Icon(
-                                    Icons.check_rounded,
-                                    size: 20,
-                                    color: HSLColor.fromColor(color).withLightness(.12).toColor(),
-                                  )
-                                : null,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 12),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 6),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text('Свой оттенок', style: ns(12.5, FontWeight.w600, p.text2)),
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: _Hue(hue: HSLColor.fromColor(accent).hue, custom: custom, onChanged: (h) => set(accentOfHue(h))),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Свой оттенок', style: ns(12, FontWeight.w400, p.text2)),
+                _Hue(hue: HSLColor.fromColor(accent).hue, custom: custom, onChanged: (h) => set(accentOfHue(h))),
+              ],
+            ),
           ),
         ],
       ),
@@ -856,6 +836,49 @@ class AccentPicker extends ConsumerWidget {
   }
 }
 
+class _Swatch extends StatelessWidget {
+  const _Swatch({required this.color, required this.name, required this.selected, required this.onTap});
+
+  final Color color;
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: name,
+    selected: selected,
+    button: true,
+    child: InkResponse(
+      onTap: onTap,
+      radius: 24,
+      child: SizedBox(
+        height: 44,
+        child: Center(
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              boxShadow: selected
+                  ? [BoxShadow(color: color, spreadRadius: 4), BoxShadow(color: context.np.surface, spreadRadius: 2)]
+                  : null,
+            ),
+            child: selected
+                ? DecoratedBox(
+                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    child: Icon(Icons.check_rounded, size: 19, color: context.np.onAccent),
+                  )
+                : null,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The rainbow under «Свой оттенок»: 10 dp to see, 26 to touch.
 class _Hue extends StatelessWidget {
   const _Hue({required this.hue, required this.custom, required this.onChanged});
 
@@ -864,47 +887,48 @@ class _Hue extends StatelessWidget {
   final ValueChanged<double> onChanged;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final width = box.maxWidth;
-      void pick(Offset local) => onChanged((local.dx / width).clamp(0, 1) * 359);
-      return Semantics(
-        slider: true,
-        label: 'Свой оттенок',
-        child: GestureDetector(
-          onTapDown: (d) => pick(d.localPosition),
-          onHorizontalDragUpdate: (d) => pick(d.localPosition),
-          child: SizedBox(
-            height: 44,
+  Widget build(BuildContext context) => SizedBox(
+    height: 26,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth;
+        void pick(Offset local) => onChanged((local.dx / width).clamp(0, 1) * 359);
+        return Semantics(
+          slider: true,
+          label: 'Свой оттенок',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (d) => pick(d.localPosition),
+            onHorizontalDragUpdate: (d) => pick(d.localPosition),
             child: Stack(
               alignment: Alignment.centerLeft,
               children: [
                 Container(
-                  height: 14,
+                  height: 10,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(7),
+                    borderRadius: BorderRadius.circular(5),
                     gradient: LinearGradient(colors: [for (var h = 0; h <= 360; h += 30) accentOfHue(h % 360.0)]),
                   ),
                 ),
                 if (custom)
                   Positioned(
-                    left: (hue / 359 * width - 13).clamp(0, math.max(0, width - 26)),
+                    left: (hue / 359 * width - 11).clamp(0, math.max(0, width - 22)),
                     child: Container(
-                      width: 26,
-                      height: 26,
+                      width: 22,
+                      height: 22,
                       decoration: BoxDecoration(
                         color: accentOfHue(hue),
                         shape: BoxShape.circle,
-                        border: Border.all(color: context.np.text, width: 3),
+                        border: Border.all(color: context.np.text, width: 2.5),
                       ),
                     ),
                   ),
               ],
             ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }
 
@@ -915,146 +939,79 @@ class _ButtonStyles extends ConsumerWidget {
   final bool newYear;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.np;
-    return Row(
-      children: [
-        for (final (i, style) in PowerButtonStyle.values.indexed) ...[
-          if (i > 0) const SizedBox(width: 10),
-          Expanded(
-            child: Material(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(18),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => ref.read(settingsProvider.notifier).change((s) => s.copyWith(buttonStyle: style)),
-                child: AnimatedContainer(
-                  duration: motion(context, const Duration(milliseconds: 200)),
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: style == current ? p.accent : p.divider,
-                      width: style == current ? 1.6 : 1,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        height: 96,
-                        child: IgnorePointer(
-                          child: FittedBox(
-                            child: newYear
-                                ? _MiniBall(flake: style == PowerButtonStyle.flower)
-                                : PowerButton(style: style, state: OrbitButtonState.on, onTap: null),
-                          ),
+  Widget build(BuildContext context, WidgetRef ref) => Row(
+    children: [
+      for (final (i, style) in PowerButtonStyle.values.indexed) ...[
+        if (i > 0) const SizedBox(width: 10),
+        Expanded(
+          child: _LookCard(
+            selected: style == current,
+            onTap: () => ref.read(settingsProvider.notifier).change((s) => s.copyWith(buttonStyle: style)),
+            padding: const EdgeInsets.fromLTRB(7.6, 5.6, 7.6, 12.6),
+            size: 14,
+            gap: 2,
+            name: buttonStyleName(style, newYear ? UiStyle.newYear : UiStyle.modern),
+            picture: SizedBox(
+              height: 104,
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: newYear
+                      ? _MiniBall(flake: style == PowerButtonStyle.flower)
+                      : FittedBox(
+                          child: PowerButton(style: style, state: OrbitButtonState.on, onTap: null),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        buttonStyleName(style, newYear ? UiStyle.newYear : UiStyle.modern),
-                        style: ns(14, FontWeight.w700, style == current ? p.accent : p.text),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ],
-    );
-  }
+    ],
+  );
 }
 
+/// The glass ball or the snowflake, lit, on its card.
 class _MiniBall extends StatelessWidget {
   const _MiniBall({required this.flake});
 
   final bool flake;
 
   @override
-  Widget build(BuildContext context) =>
-      SizedBox.square(dimension: 120, child: CustomPaint(painter: _MiniBallPainter(OrbitColors.accent, flake)));
-}
-
-class _MiniBallPainter extends CustomPainter {
-  _MiniBallPainter(this.accent, this.flake);
-
-  final Color accent;
-  final bool flake;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width * .36;
-    if (flake) {
-      final arm = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 7
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFFE6EEFF);
-      for (var i = 0; i < 6; i++) {
-        final a = i * math.pi / 3 - math.pi / 2;
-        final end = c + Offset(math.cos(a), math.sin(a)) * r * 1.3;
-        canvas.drawLine(c, end, arm);
-        for (final side in [-1, 1]) {
-          final mid = c + Offset(math.cos(a), math.sin(a)) * r * .85;
-          final b = a + side * .7;
-          canvas.drawLine(mid, mid + Offset(math.cos(b), math.sin(b)) * r * .35, arm..strokeWidth = 5);
-        }
-        arm.strokeWidth = 7;
-      }
-      canvas.drawCircle(c, r * .62, Paint()..color = const Color(0xFFE6EEFF));
-      canvas.drawCircle(
-        c,
-        r * .5,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = accent.withValues(alpha: .5),
-      );
-      return;
-    }
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-.28, -.46),
-          radius: 1.7,
-          colors: [
-            Color.lerp(accent, Colors.white, .74)!,
-            Color.lerp(accent, Colors.white, .22)!,
-            Color.lerp(accent, Colors.black, .22)!,
-            Color.lerp(accent, const Color(0xFF04060C), .5)!,
-            Color.lerp(accent, const Color(0xFF04060C), .68)!,
-          ],
-          stops: const [0, .16, .5, .82, 1],
-        ).createShader(Rect.fromCircle(center: c, radius: r)),
-    );
-    final band = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = const Color(0xD9FFE2A0);
-    canvas.save();
-    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
-    for (final dy in [-.6, .45]) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(c.dx - r, c.dy + dy * r)
-          ..quadraticBezierTo(c.dx, c.dy + (dy + .33) * r, c.dx + r, c.dy + dy * r),
-        band,
-      );
-    }
-    canvas.restore();
-    canvas.drawRect(
-      Rect.fromCenter(center: c - Offset(0, r + 5), width: 16, height: 9),
-      Paint()..color = const Color(0xFFE9B04A),
+  Widget build(BuildContext context) {
+    final glow = BallPainter.on(OrbitColors.accent)[1];
+    return SizedBox(
+      width: 112,
+      height: 104,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 4,
+            top: 6,
+            width: 104,
+            height: 104,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [glow.withValues(alpha: .5), glow.withValues(alpha: .16), glow.withValues(alpha: 0)],
+                  stops: const [.42, .68, 1],
+                ),
+              ),
+            ),
+          ),
+          if (flake)
+            const Positioned(left: 1, top: 2.5, width: 110, height: 102.5, child: WinterSvg('flake', fit: BoxFit.fill))
+          else
+            Positioned.fill(
+              child: CustomPaint(
+                painter: BallPainter(BallGlass.on, OrbitColors.accent, center: 58 / 104, radius: 34 / 112, hanger: 32),
+              ),
+            ),
+        ],
+      ),
     );
   }
-
-  @override
-  bool shouldRepaint(_MiniBallPainter old) => old.accent != accent || old.flake != flake;
 }
 
 // --- Маршрутизация, DNS ---
@@ -1075,20 +1032,21 @@ class NRoutingPage extends ConsumerWidget {
           const NNotice(
             text: 'Сейчас действуют правила подписки. Выбор ниже включится, если выключить «Роутинг подписки».',
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
         ],
         NCard(
           cap: true,
-          seed: 11,
           child: Column(
             children: [
               NRadioRow(
+                roomy: true,
                 title: 'Обход RU',
                 subtitle: 'Российские сайты и IP напрямую',
                 selected: s.routing == RoutingMode.bypassRu,
                 onTap: () => set(RoutingMode.bypassRu),
               ),
               NRadioRow(
+                roomy: true,
                 title: 'Всё через VPN',
                 subtitle: 'Без исключений',
                 selected: s.routing == RoutingMode.all,
@@ -1117,18 +1075,17 @@ class NDnsPage extends ConsumerWidget {
           const NNotice(
             text: 'Сейчас действует DNS из подписки. Выбор ниже включится, если выключить «Роутинг подписки».',
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: context.np.winter ? 24 : 16),
         ],
         NCard(
           cap: true,
-          seed: 12,
           child: Column(
             children: [
               for (final (i, d) in DnsChoice.all.indexed)
                 NRadioRow(
+                  roomy: true,
                   title: d.label,
                   subtitle: d.subtitle,
-                  mono: d.label.contains('.'),
                   selected: s.dns == d.id || (s.dnsChoice.id == d.id),
                   last: i == DnsChoice.all.length - 1,
                   onTap: () =>
@@ -1137,8 +1094,8 @@ class NDnsPage extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        const NNote('Запросы идут по DoH через VPN.'),
+        const SizedBox(height: 16),
+        const NNote('Запросы идут по DoH через VPN.', height: 1.45),
       ],
     );
   }
@@ -1203,6 +1160,12 @@ class _NFragmentPageState extends ConsumerState<NFragmentPage> {
         if (!valid) ...[const SizedBox(height: 6), NNote(error, color: p.danger)],
       ],
     );
+    Widget block(String title, List<Widget> children) => Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [NGroupTitle(title), ...children]),
+    );
+    const gap = SizedBox(height: 9);
+    final packets = _packets.text.trim();
     return PopScope(
       onPopInvokedWithResult: (popped, _) {
         if (popped && s.fragment && s.fragmentSettings != _initial) {
@@ -1212,26 +1175,44 @@ class _NFragmentPageState extends ConsumerState<NFragmentPage> {
       child: NPage(
         title: 'Фрагментация',
         actions: [
-          TextButton(
-            onPressed: _reset,
-            style: TextButton.styleFrom(foregroundColor: p.accent, minimumSize: const Size(44, 44)),
-            child: Text('Сбросить', style: ns(14, FontWeight.w700, p.accent)),
+          SizedBox(
+            height: 44,
+            child: TextButton(
+              onPressed: _reset,
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+              child: Text('Сбросить', style: ns(14, FontWeight.w700, p.accent)),
+            ),
           ),
         ],
         children: [
-          NCard(
-            cap: true,
-            seed: 13,
-            child: NSwitchRow(
-              title: 'Фрагментация TLS',
-              subtitle: 'Помогает, если сервер режет DPI',
-              value: s.fragment,
-              last: true,
-              onChanged: (v) =>
-                  ref.read(settingsProvider.notifier).change((s) => s.copyWith(fragment: v), reconnect: true),
+          NTile(
+            value: s.fragment,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            onTap: () =>
+                ref.read(settingsProvider.notifier).change((s) => s.copyWith(fragment: !s.fragment), reconnect: true),
+            child: Row(
+              children: [
+                Icon(Icons.content_cut_rounded, size: 22, color: s.fragment ? p.accent : p.text2),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Фрагментация TLS', style: ns(15, FontWeight.w700, p.text)),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Помогает, если сервер режет DPI',
+                        style: ns(12, FontWeight.w400, s.fragment ? p.softText : p.text2),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                ExcludeSemantics(child: NSwitch(value: s.fragment)),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
+          gap,
           const NNote(
             'Первые пакеты соединения режутся на куски с паузами, чтобы DPI не увидел имя сайта в TLS Hello '
             'целиком. Если сервер на своей стороне уже настроил фрагментацию, используется его настройка.',
@@ -1244,48 +1225,96 @@ class _NFragmentPageState extends ConsumerState<NFragmentPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  NGroupTitle('Пакеты').withTop(18),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final e in _presets.entries)
-                        NChip(
-                          label: e.value,
-                          selected: _packets.text.trim() == e.key,
-                          onTap: () {
-                            _packets.text = e.key;
-                            _save();
-                          },
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  field(
-                    _packets,
-                    'tlshello',
-                    Fragment.validPackets(_packets.text),
-                    '«tlshello» или номера пакетов, например 1-3',
-                  ),
-                  const SizedBox(height: 8),
-                  const NNote(
-                    'TLS Hello: режется только первое сообщение TLS с именем сайта. Номера пакетов (1-3) режут сами '
-                    'первые пакеты соединения, это грубее, но иногда помогает там, где TLS Hello не спасает.',
-                  ),
-                  NGroupTitle('Длина кусков, байт').withTop(18),
-                  field(_length, '100-200', Fragment.validRange(_length.text), 'Число или диапазон, например 100-200'),
-                  const SizedBox(height: 8),
-                  const NNote('Каждый кусок берёт случайную длину из диапазона.'),
-                  NGroupTitle('Интервал, мс').withTop(18),
-                  field(_interval, '10-20', Fragment.validRange(_interval.text), 'Число или диапазон, например 10-20'),
-                  const SizedBox(height: 8),
-                  const NNote(
-                    'Пауза между кусками. Больше — надёжнее против DPI, но медленнее открываются сайты; 0 — без пауз.',
-                  ),
+                  block('Пакеты', [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final e in _presets.entries)
+                          _Preset(
+                            label: e.value,
+                            selected: packets == e.key,
+                            onTap: () {
+                              _packets.text = e.key;
+                              _save();
+                            },
+                          ),
+                      ],
+                    ),
+                    gap,
+                    field(
+                      _packets,
+                      'tlshello',
+                      Fragment.validPackets(_packets.text),
+                      '«tlshello» или номера пакетов, например 1-3',
+                    ),
+                    gap,
+                    const NNote(
+                      'TLS Hello: режется только первое сообщение TLS с именем сайта. Номера пакетов (1-3) режут сами '
+                      'первые пакеты соединения, это грубее, но иногда помогает там, где TLS Hello не спасает.',
+                    ),
+                  ]),
+                  block('Длина кусков, байт', [
+                    field(
+                      _length,
+                      '100-200',
+                      Fragment.validRange(_length.text),
+                      'Число или диапазон, например 100-200',
+                    ),
+                    gap,
+                    const NNote('Каждый кусок берёт случайную длину из диапазона.'),
+                  ]),
+                  block('Интервал, мс', [
+                    field(
+                      _interval,
+                      '10-20',
+                      Fragment.validRange(_interval.text),
+                      'Число или диапазон, например 10-20',
+                    ),
+                    gap,
+                    const NNote(
+                      'Пауза между кусками. Больше — надёжнее против DPI, но медленнее открываются сайты; 0 — без пауз.',
+                    ),
+                  ]),
                 ],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// «Только TLS Hello»: a preset of the packets field.
+class _Preset extends StatelessWidget {
+  const _Preset({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.np;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? p.tint : p.surface,
+        shape: StadiumBorder(side: BorderSide(color: selected ? p.accent : p.divider)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 15),
+            child: Center(
+              widthFactor: 1,
+              child: Text(label, style: ns(13, FontWeight.w600, selected ? p.accent : p.text)),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1339,92 +1368,74 @@ class _NPingPageState extends ConsumerState<NPingPage> {
     final s = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final viaProxy = s.pingType.viaProxy;
+    const gap = SizedBox(height: 9);
     return NPage(
       title: 'Пинг',
       children: [
-        const NGroupTitle('Тип пинга'),
-        NCard(
+        NGroup(
+          title: 'Тип пинга',
           cap: true,
-          seed: 14,
-          child: Column(
-            children: [
-              for (final (i, e) in _types.entries.indexed)
-                NRadioRow(
-                  title: e.key.label,
-                  subtitle: e.value,
-                  selected: s.pingType == e.key,
-                  last: i == _types.length - 1,
-                  onTap: () => notifier.change((s) => s.copyWith(pingType: e.key)),
-                ),
-            ],
-          ),
+          top: 0,
+          children: [
+            for (final (i, e) in _types.entries.indexed)
+              NRadioRow(
+                title: e.key.label,
+                subtitle: e.value,
+                selected: s.pingType == e.key,
+                last: i == _types.length - 1,
+                onTap: () => notifier.change((s) => s.copyWith(pingType: e.key)),
+              ),
+          ],
         ),
-        NGroupTitle('Режим (via Proxy)').withTop(18),
         AnimatedOpacity(
           duration: motion(context, const Duration(milliseconds: 200)),
           opacity: viaProxy ? 1 : .45,
           child: IgnorePointer(
             ignoring: !viaProxy,
-            child: NCard(
-              child: Column(
-                children: [
-                  for (final (i, e) in _modes.entries.indexed)
-                    NRadioRow(
-                      title: e.key.label,
-                      subtitle: e.value,
-                      selected: s.pingMode == e.key,
-                      last: i == _modes.length - 1,
-                      onTap: () => notifier.change((s) => s.copyWith(pingMode: e.key)),
-                    ),
-                ],
-              ),
+            child: NGroup(
+              title: 'Режим (via Proxy)',
+              children: [
+                for (final (i, e) in _modes.entries.indexed)
+                  NRadioRow(
+                    dense: true,
+                    title: e.key.label,
+                    subtitle: e.value,
+                    selected: s.pingMode == e.key,
+                    last: i == _modes.length - 1,
+                    onTap: () => notifier.change((s) => s.copyWith(pingMode: e.key)),
+                  ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        const NNote('Только для пинга через прокси. Берётся лучший результат из 2 запросов.'),
-        NGroupTitle('Тайм-аут пинга').withTop(18),
-        NCard(
-          padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: p.accent,
-                    inactiveTrackColor: p.surfaceHighest,
-                    thumbColor: p.accent,
-                    trackHeight: 3,
-                  ),
-                  child: Slider(
-                    value: s.pingTimeout.toDouble(),
-                    min: 5,
-                    max: 15,
-                    divisions: 10,
-                    label: '${s.pingTimeout} сек',
-                    onChanged: (v) => notifier.change((s) => s.copyWith(pingTimeout: v.round())),
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 56,
-                child: Text('${s.pingTimeout} сек', textAlign: TextAlign.end, style: nm(13.5, p.text)),
-              ),
-            ],
-          ),
+        gap,
+        const NNote('Только для пинга через прокси. Берётся лучший результат из 2 запросов.', height: 1.45),
+        const SizedBox(height: 14),
+        NGroupTitle('Тайм-аут пинга', gap: 1, trailing: Text('${s.pingTimeout} сек', style: nm(13, p.text))),
+        NSlider(
+          value: s.pingTimeout,
+          min: 5,
+          max: 15,
+          label: '${s.pingTimeout} сек',
+          onChanged: (v) => notifier.change((s) => s.copyWith(pingTimeout: v)),
         ),
-        const SizedBox(height: 8),
-        const NNote('Сколько ждать ответа от сервера, прежде чем считать его недоступным.'),
-        NGroupTitle('Настройки URL-теста').withTop(18),
+        const SizedBox(height: 1),
+        const NNote('Сколько ждать ответа от сервера, прежде чем считать его недоступным.', height: 1.45),
+        const SizedBox(height: 14),
+        const NGroupTitle('Настройки URL-теста'),
         NField(
           controller: _url,
           mono: true,
+          size: 13,
+          semantics: 'Адрес URL-теста',
           keyboardType: TextInputType.url,
           error: _urlError != null,
           onChanged: _saveUrl,
-          suffix: IconButton(
-            tooltip: 'По умолчанию',
-            icon: Icon(Icons.restart_alt_rounded, size: 20, color: p.text2),
+          suffix: NIconButton(
+            label: 'По умолчанию',
+            icon: Icons.restart_alt_rounded,
+            size: 21,
+            color: p.text2,
             onPressed: () {
               _url.text = defaultPingUrl;
               _saveUrl(defaultPingUrl);
@@ -1432,10 +1443,11 @@ class _NPingPageState extends ConsumerState<NPingPage> {
           ),
         ),
         if (_urlError != null) ...[const SizedBox(height: 6), NNote(_urlError!, color: p.danger)],
-        const SizedBox(height: 8),
+        gap,
         const NNote(
           'Адрес, который запрашивается через сервер при пинге через прокси. Лучше всего подходит быстрый ответ '
           'без содержимого, например код 204.',
+          height: 1.45,
         ),
       ],
     );
@@ -1494,63 +1506,56 @@ class _NAppsPageState extends ConsumerState<NAppsPage> {
       AppsMode.exclude => 'Отмеченные работают напрямую, например банки и Госуслуги. Остальные идут через VPN.',
     };
     final q = _query.trim().toLowerCase();
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
     return NPage(
       title: 'Приложения через VPN',
+      compact: true,
       body: CustomScrollView(
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             sliver: SliverList.list(
               children: [
-                NCard(
-                  cap: true,
-                  seed: 15,
-                  child: Column(
-                    children: [
-                      for (final (i, m) in AppsMode.values.indexed)
-                        NRadioRow(
-                          title: switch (m) {
-                            AppsMode.all => 'Все',
-                            AppsMode.include => 'Только выбранные',
-                            AppsMode.exclude => 'Кроме выбранных',
-                          },
-                          selected: s.appsMode == m,
-                          last: i == AppsMode.values.length - 1,
-                          onTap: () => _mode(m),
-                        ),
-                    ],
-                  ),
+                NSegmented(
+                  options: const ['Все', 'Только выбранные', 'Кроме выбранных'],
+                  selected: s.appsMode.index,
+                  onChanged: (i) => _mode(AppsMode.values[i]),
                 ),
-                const SizedBox(height: 8),
-                NNote(hint),
-                const SizedBox(height: 14),
-                NSearch(controller: _search, hint: 'Поиск приложений', onChanged: (v) => setState(() => _query = v)),
-                const SizedBox(height: 4),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      NChip(
-                        label: 'Выбрано · ${s.apps.length}',
-                        selected: _onlyPicked,
-                        onTap: () => setState(() => _onlyPicked = !_onlyPicked),
-                      ),
-                      const SizedBox(width: 8),
-                      NChip(label: 'Системные', selected: _system, onTap: () => setState(() => _system = !_system)),
-                      const SizedBox(width: 8),
-                      NChip(
-                        label: 'Снять все',
-                        selected: false,
-                        onTap: s.apps.isEmpty
-                            ? null
-                            : () => ref
-                                  .read(settingsProvider.notifier)
-                                  .change((s) => s.copyWith(apps: {}), reconnect: true),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 12),
+                Text(hint, style: ns(12.5, FontWeight.w400, p.text2, height: 1.45)),
+                const SizedBox(height: 12),
+                NSearch(controller: _search, hint: 'Поиск', onChanged: (v) => setState(() => _query = v)),
+                const SizedBox(height: 7),
+                NChips(
+                  children: [
+                    NChip(
+                      label: 'Выбрано · ${s.apps.length}',
+                      height: 34,
+                      padding: 14,
+                      selected: _onlyPicked,
+                      onTap: () => setState(() => _onlyPicked = !_onlyPicked),
+                    ),
+                    NChip(
+                      label: 'Системные',
+                      height: 34,
+                      padding: 14,
+                      selected: _system,
+                      onTap: () => setState(() => _system = !_system),
+                    ),
+                    NChip(
+                      label: 'Снять все',
+                      height: 34,
+                      padding: 14,
+                      selected: false,
+                      onTap: s.apps.isEmpty
+                          ? null
+                          : () => ref
+                                .read(settingsProvider.notifier)
+                                .change((s) => s.copyWith(apps: {}), reconnect: true),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 7),
               ],
             ),
           ),
@@ -1575,43 +1580,18 @@ class _NAppsPageState extends ConsumerState<NAppsPage> {
                     child: Text(
                       'Ничего не нашлось',
                       textAlign: TextAlign.center,
-                      style: ns(14, FontWeight.w500, p.text2),
+                      style: ns(14, FontWeight.w400, p.text2),
                     ),
                   ),
                 );
               }
               return SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 28 + bottom),
                 sliver: SliverList.builder(
                   itemCount: visible.length,
                   itemBuilder: (context, i) {
                     final app = visible[i];
-                    final checked = s.apps.contains(app.package);
-                    return Material(
-                      color: p.surface,
-                      borderRadius: BorderRadius.vertical(
-                        top: i == 0 ? const Radius.circular(18) : Radius.zero,
-                        bottom: i == visible.length - 1 ? const Radius.circular(18) : Radius.zero,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: NRow(
-                        title: app.name,
-                        subtitle: app.package,
-                        subtitleLines: 1,
-                        last: i == visible.length - 1,
-                        chevron: false,
-                        leading: _AppIcon(app: app),
-                        onTap: () => _toggle(app.package),
-                        trailing: Checkbox(
-                          value: checked,
-                          onChanged: (_) => _toggle(app.package),
-                          activeColor: p.accent,
-                          checkColor: p.onAccent,
-                          side: BorderSide(color: p.text3, width: 1.6),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                        ),
-                      ),
-                    );
+                    return _AppRow(app: app, checked: s.apps.contains(app.package), onTap: () => _toggle(app.package));
                   },
                 ),
               );
@@ -1619,7 +1599,7 @@ class _NAppsPageState extends ConsumerState<NAppsPage> {
             AsyncError(:final error) => SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(32),
-                child: Text('Не удалось получить список: $error', style: ns(14, FontWeight.w500, p.text2)),
+                child: Text('Не удалось получить список: $error', style: ns(14, FontWeight.w400, p.text2)),
               ),
             ),
             _ => SliverToBoxAdapter(
@@ -1636,6 +1616,68 @@ class _NAppsPageState extends ConsumerState<NAppsPage> {
   }
 }
 
+class _AppRow extends StatelessWidget {
+  const _AppRow({required this.app, required this.checked, required this.onTap});
+
+  final InstalledApp app;
+  final bool checked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.np;
+    return Semantics(
+      checked: checked,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: p.divider)),
+          ),
+          child: Row(
+            children: [
+              _AppIcon(app: app),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      app.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ns(14.5, FontWeight.w600, p.text),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      app.package,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ns(11.5, FontWeight.w400, p.text2),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: checked ? p.accent : null,
+                  borderRadius: BorderRadius.circular(7),
+                  border: checked ? null : Border.all(color: p.surfaceHighest, width: 2),
+                ),
+                child: checked ? Icon(Icons.check_rounded, size: 18, color: p.onAccent) : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AppIcon extends StatelessWidget {
   const _AppIcon({required this.app});
 
@@ -1644,20 +1686,22 @@ class _AppIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.np;
-    if (app.icon != null) {
+    final icon = app.icon;
+    if (icon != null) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Image.memory(app.icon!, width: 34, height: 34, gaplessPlayback: true),
+        borderRadius: BorderRadius.circular(12),
+        // decoded at the size shown: a phone has hundreds of these
+        child: Image.memory(icon, width: 40, height: 40, cacheWidth: 120, gaplessPlayback: true),
       );
     }
     return Container(
-      width: 34,
-      height: 34,
+      width: 40,
+      height: 40,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: p.surfaceHighest, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: p.surfaceHighest, borderRadius: BorderRadius.circular(12)),
       child: Text(
         app.name.isEmpty ? '?' : app.name.characters.first.toUpperCase(),
-        style: ns(15, FontWeight.w700, p.text),
+        style: ns(17, FontWeight.w800, p.text),
       ),
     );
   }
@@ -1669,94 +1713,116 @@ class NFormatsPage extends StatelessWidget {
   const NFormatsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.np;
-    Widget chips(List<String> items) => Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
+  Widget build(BuildContext context) => NPage(
+    title: 'Форматы подписок',
+    children: [
+      const NNote('Вставьте или отсканируйте что угодно из списка — Orbit сам поймёт формат.', size: 13, height: 1.45),
+      const SizedBox(height: 14),
+      NGroupTitle('Зашифрованные ссылки', gap: context.np.winter ? 16 : 9),
+      const _FormatCard(
+        cap: true,
+        icon: Icons.lock_outline_rounded,
+        title: 'Happ',
+        subtitle: 'Ссылки из приложения Happ',
+        examples: ['crypt', 'crypt2', 'crypt3', 'crypt4', 'crypt5'],
+      ),
+      SizedBox(height: context.np.winter ? 16 : 9),
+      const _FormatCard(
+        icon: Icons.lock_outline_rounded,
+        title: 'INCY',
+        subtitle: 'Ссылки из приложения INCY',
+        examples: ['incy://crypt1'],
+      ),
+      const SizedBox(height: 14),
+      const NGroupTitle('Туннель через звонки'),
+      const _FormatCard(
+        icon: Icons.call_outlined,
+        title: 'qWDTT',
+        subtitle: 'WireGuard через звонки ВК — для белых списков',
+        examples: ['qwdtt://', 'wdtt://', 'JSON', 'подписка'],
+        beta: true,
+      ),
+      const NGroup(
+        title: 'Обычные',
         children: [
-          for (final c in items)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(7)),
-              child: Text(c, style: nm(12, p.text)),
-            ),
+          NRow(title: 'Ссылка на подписку', value: 'https://'),
+          NRow(title: 'Ссылка-переадресация', subtitle: 'Страница, которая открывает Happ или INCY', minHeight: 52),
+          NRow(title: 'Xray JSON', subtitle: 'Remnawave, Marzban', minHeight: 52),
+          NRow(title: 'Ссылки на серверы', subtitle: 'vless, vmess, trojan, ss, hy2', minHeight: 52),
+          NRow(title: 'base64', value: 'список ссылок', last: true),
         ],
       ),
-    );
-    Widget item(String title, String subtitle, List<String> examples, {bool beta = false, bool last = false}) =>
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(
-            border: last ? null : Border(bottom: BorderSide(color: p.divider)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    ],
+  );
+}
+
+class _FormatCard extends StatelessWidget {
+  const _FormatCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.examples,
+    this.beta = false,
+    this.cap = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<String> examples;
+  final bool beta;
+  final bool cap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.np;
+    return NCard(
+      cap: cap,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Text(title, style: ns(15, FontWeight.w600, p.text)),
-                  if (beta) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: p.warning.withValues(alpha: .16),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text('бета', style: ns(11, FontWeight.w700, p.warning)),
-                    ),
-                  ],
-                ],
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(12)),
+                child: Icon(icon, size: 21, color: p.accent),
               ),
-              const SizedBox(height: 2),
-              Text(subtitle, style: ns(12, FontWeight.w500, p.text2)),
-              chips(examples),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(title, style: ns(15, FontWeight.w700, p.text)),
+                        if (beta) ...[const SizedBox(width: 8), const _Badge('бета')],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: ns(12, FontWeight.w400, p.text2, height: 1.35)),
+                  ],
+                ),
+              ),
             ],
           ),
-        );
-    return NPage(
-      title: 'Форматы подписок',
-      children: [
-        const NNotice(text: 'Вставьте или отсканируйте что угодно из списка — Orbit сам поймёт формат.'),
-        NGroup(
-          title: 'Зашифрованные ссылки',
-          children: [
-            item('Happ', 'Ссылки из приложения Happ', const ['crypt', 'crypt2', 'crypt3', 'crypt4', 'crypt5']),
-            item('INCY', 'Ссылки из приложения INCY', const ['incy://crypt1'], last: true),
-          ],
-        ),
-        NGroup(
-          title: 'Туннель через звонки',
-          children: [
-            item(
-              'qWDTT',
-              'WireGuard через звонки ВК — для белых списков',
-              const ['qwdtt://', 'wdtt://', 'JSON', 'подписка'],
-              beta: true,
-              last: true,
-            ),
-          ],
-        ),
-        NGroup(
-          title: 'Обычные',
-          children: [
-            item('Ссылка на подписку', 'Обычная ссылка от сервиса', const ['https://']),
-            item('Ссылка-переадресация', 'Страница, которая открывает Happ или INCY', const ['https://…/t/…']),
-            item('Xray JSON', 'Remnawave, Marzban', const ['JSON']),
-            item('Ссылки на серверы', 'vless, vmess, trojan, ss, hy2', const [
-              'vless://',
-              'vmess://',
-              'trojan://',
-              'ss://',
-              'hy2://',
-            ]),
-            item('base64', 'список ссылок', const ['base64'], last: true),
-          ],
-        ),
-      ],
+          const SizedBox(height: 11),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final e in examples)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(color: p.surfaceHighest, borderRadius: BorderRadius.circular(8)),
+                  child: Text(e, style: nm(11, p.text, weight: FontWeight.w400)),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1779,7 +1845,8 @@ class _NLogsPageState extends ConsumerState<NLogsPage> {
 
   List<File> get _files {
     final xray = File(ref.read(bootProvider).logPath);
-    return [File('${xray.parent.path}/service.log'), xray];
+    final dir = xray.parent.path;
+    return [File('$dir/crash.log'), File('$dir/service.log'), xray];
   }
 
   @override
@@ -1826,27 +1893,30 @@ class _NLogsPageState extends ConsumerState<NLogsPage> {
     final debug = ref.watch(settingsProvider.select((s) => s.debugLog));
     final errors = _lines.where((l) => l.level == LogLevel.error).toList();
     final warnings = _lines.where((l) => l.level == LogLevel.warning).length;
-    final shown = switch (_filter) {
+    final shown = newestFirst(switch (_filter) {
       _LogFilter.all => _lines,
       _LogFilter.errors => errors,
       _LogFilter.warnings => _lines.where((l) => l.level == LogLevel.warning).toList(),
-    };
+    });
     final known = errors.reversed.map((l) => (l, explainError(l.text))).where((e) => e.$2.known).firstOrNull;
     final sub = ref.watch(activeSubscriptionProvider);
+    final errorText = known?.$2.hint;
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
     return NPage(
       title: 'Логи',
+      compact: true,
       actions: [
-        NIconButton(icon: Icons.refresh_rounded, label: 'Обновить', onPressed: _load),
+        NIconButton(icon: Icons.refresh_rounded, label: 'Обновить', size: 23, onPressed: _load),
         NIconButton(
           icon: Icons.copy_rounded,
           label: 'Скопировать',
-          size: 20,
+          size: 21,
           onPressed: _lines.isEmpty ? null : () => copyText(context, _plain, 'Логи скопированы'),
         ),
         NIconButton(
-          icon: Icons.share_outlined,
-          label: 'Поделиться',
-          size: 20,
+          icon: Icons.send_rounded,
+          label: 'Поделиться логами',
+          size: 21,
           onPressed: _lines.isEmpty
               ? null
               : () async {
@@ -1855,73 +1925,65 @@ class _NLogsPageState extends ConsumerState<NLogsPage> {
                   }
                 },
         ),
-        NIconButton(icon: Icons.delete_outline_rounded, label: 'Очистить', size: 21, onPressed: _clear),
+        NIconButton(icon: Icons.delete_outline_rounded, label: 'Очистить', size: 23, onPressed: _clear),
       ],
       body: CustomScrollView(
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 5, 20, 0),
             sliver: SliverList.list(
               children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
+                NChips(
+                  children: [
+                    for (final (filter, label) in [
+                      (_LogFilter.all, 'Все'),
+                      (_LogFilter.errors, errors.isEmpty ? 'Ошибки' : 'Ошибки · ${errors.length}'),
+                      (_LogFilter.warnings, warnings == 0 ? 'Предупреждения' : 'Предупреждения · $warnings'),
+                    ])
                       NChip(
-                        label: 'Все',
-                        selected: _filter == _LogFilter.all,
-                        onTap: () => setState(() => _filter = _LogFilter.all),
+                        label: label,
+                        height: 34,
+                        padding: 14,
+                        selected: _filter == filter,
+                        onTap: () => setState(() => _filter = filter),
                       ),
-                      const SizedBox(width: 8),
-                      NChip(
-                        label: errors.isEmpty ? 'Ошибки' : 'Ошибки · ${errors.length}',
-                        selected: _filter == _LogFilter.errors,
-                        onTap: () => setState(() => _filter = _LogFilter.errors),
-                      ),
-                      const SizedBox(width: 8),
-                      NChip(
-                        label: warnings == 0 ? 'Предупреждения' : 'Предупреждения · $warnings',
-                        selected: _filter == _LogFilter.warnings,
-                        onTap: () => setState(() => _filter = _LogFilter.warnings),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
+                const SizedBox(height: 7),
                 if (known != null) ...[
-                  const SizedBox(height: 10),
                   NCard(
-                    cap: true,
-                    seed: 16,
+                    radius: 16,
+                    color: Color.alphaBlend(p.danger.withValues(alpha: .10), p.winter ? p.surface : p.background),
                     padding: const EdgeInsets.all(14),
-                    border: Border.all(color: p.danger.withValues(alpha: .35)),
+                    border: BorderSide(color: p.danger.withValues(alpha: .35)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.error_outline_rounded, size: 20, color: p.danger),
+                            Icon(Icons.error_outline_rounded, size: 19, color: p.danger),
                             const SizedBox(width: 8),
-                            Expanded(child: Text(known.$2.title, style: ns(15, FontWeight.w700, p.text))),
+                            Expanded(child: Text(known.$2.title, style: ns(14, FontWeight.w800, p.text))),
                           ],
                         ),
-                        if (known.$2.hint != null) ...[
-                          const SizedBox(height: 6),
-                          Text(known.$2.hint!, style: ns(13, FontWeight.w500, p.text2, height: 1.4)),
+                        if (errorText != null) ...[
+                          const SizedBox(height: 8),
+                          Text(errorText, style: ns(12.5, FontWeight.w400, p.text2, height: 1.45)),
                         ],
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
                             if (known.$2.refresh && sub?.url != null)
-                              NTonalButton(
+                              _LogPill(
                                 label: 'Обновить подписку',
-                                icon: Icons.refresh_rounded,
-                                onPressed: () => refreshWithToast(context, ref, sub!),
+                                primary: true,
+                                onTap: () => refreshWithToast(context, ref, sub!),
                               ),
-                            NTonalButton(
+                            _LogPill(
                               label: 'Подробнее',
-                              onPressed: () => showNDialog<void>(
+                              onTap: () => showNDialog<void>(
                                 context,
                                 title: known.$2.title,
                                 text: '${known.$1.time} ${known.$1.text}',
@@ -1933,19 +1995,22 @@ class _NLogsPageState extends ConsumerState<NLogsPage> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
                 ],
-                const SizedBox(height: 10),
                 NCard(
+                  radius: 16,
                   child: NSwitchRow(
                     title: 'Подробные логи',
+                    titleSize: 14,
                     subtitle: 'Применится при следующем подключении',
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     value: debug,
                     last: true,
                     onChanged: (v) =>
                         ref.read(settingsProvider.notifier).change((s) => s.copyWith(debugLog: v), reconnect: true),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
               ],
             ),
           ),
@@ -1956,47 +2021,88 @@ class _NLogsPageState extends ConsumerState<NLogsPage> {
                 child: Text(
                   _lines.isEmpty ? 'Логи пусты' : 'Таких записей нет',
                   textAlign: TextAlign.center,
-                  style: ns(14, FontWeight.w500, p.text2),
+                  style: ns(14, FontWeight.w400, p.text2),
                 ),
               ),
             )
-          else
+          else if (shown.isNotEmpty)
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-              sliver: SliverList.builder(
-                itemCount: shown.length,
-                itemBuilder: (context, i) {
-                  final l = shown[shown.length - 1 - i];
-                  final color = switch (l.level) {
-                    LogLevel.error => p.danger,
-                    LogLevel.warning => p.warning,
-                    LogLevel.info => p.text2,
-                  };
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(width: 60, child: Text(l.time, style: nm(11.5, p.text3))),
-                        SizedBox(
-                          width: 16,
-                          child: Text(l.letter, style: nm(11.5, color, weight: FontWeight.w700)),
-                        ),
-                        Expanded(
-                          child: SelectableText(
-                            l.text,
-                            style: nm(11.5, l.level == LogLevel.info ? p.text : color).copyWith(height: 1.45),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 28 + bottom),
+              sliver: DecoratedSliver(
+                decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16)),
+                sliver: SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  sliver: SliverList.builder(
+                    itemCount: shown.length,
+                    itemBuilder: (context, i) => _LogRow(line: shown[i]),
+                  ),
+                ),
               ),
             ),
         ],
       ),
       children: const [],
+    );
+  }
+}
+
+class _LogRow extends StatelessWidget {
+  const _LogRow({required this.line});
+
+  final LogLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.np;
+    final color = switch (line.level) {
+      LogLevel.error => p.danger,
+      LogLevel.warning => p.warning,
+      LogLevel.info => p.text2,
+    };
+    TextStyle style(Color c, {FontWeight weight = FontWeight.w400}) => nm(11, c, weight: weight, height: 1.45);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (line.time.isNotEmpty) ...[Text(line.time, style: style(p.text2)), const SizedBox(width: 8)],
+          Text(line.letter, style: style(color, weight: FontWeight.w700)),
+          const SizedBox(width: 8),
+          Expanded(child: SelectableText(line.text, style: style(line.level == LogLevel.info ? p.text2 : p.text))),
+        ],
+      ),
+    );
+  }
+}
+
+class _LogPill extends StatelessWidget {
+  const _LogPill({required this.label, required this.onTap, this.primary = false});
+
+  final String label;
+  final VoidCallback onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.np;
+    return Material(
+      color: primary ? p.accent : p.surfaceHighest,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: ns(13, primary ? FontWeight.w800 : FontWeight.w700, primary ? p.onAccent : p.text),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -2018,30 +2124,40 @@ class NAboutPage extends ConsumerWidget {
     return NPage(
       title: 'О приложении',
       children: [
-        const SizedBox(height: 12),
-        Center(child: OrbitLogo(size: 64, color: p.accent)),
-        const SizedBox(height: 14),
+        const SizedBox(height: 2),
+        Center(child: p.winter ? const SantaLogo(size: 84) : OrbitLogo(size: 76, color: p.accent)),
+        const SizedBox(height: 10),
         Text('Orbit', textAlign: TextAlign.center, style: ns(24, FontWeight.w800, p.text)),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           'Версия ${boot.version}${build == null ? '' : ' · сборка $build'}',
           textAlign: TextAlign.center,
-          style: ns(13, FontWeight.w500, p.text2),
+          style: ns(12.5, FontWeight.w400, p.text2),
         ),
+        const SizedBox(height: 2),
         NGroup(
+          cap: true,
           children: [
             NRow(title: 'Версия приложения', value: boot.version),
             if (build != null) NRow(title: 'Сборка', value: build),
-            NRow(title: 'Ядро', value: xray == null ? 'Xray-core' : 'Xray-core $xray'),
-            const NRow(title: 'Протоколы', subtitle: 'VLESS, VMess, Trojan, Shadowsocks, Hysteria2'),
-            const NRow(title: 'Подписки', subtitle: 'Xray JSON, ссылки, base64, incy://, happ://, qWDTT'),
+            NRow(title: 'Ядро', value: xray == null ? 'Xray-core' : 'Xray-core $xray', last: true),
+          ],
+        ),
+        const NGroup(
+          children: [
+            NRow(title: 'Протоколы', value: 'VLESS, VMess, Trojan, Shadowsocks, Hysteria2', valueLines: 3),
+            NRow(title: 'Подписки', value: 'Xray JSON, ссылки, base64, incy://, happ://, qWDTT', valueLines: 3),
             NRow(
               title: 'qWDTT',
               subtitle: 'Клиент github.com/kostfuciy/qWDTT, GPL-3.0',
               value: 'отдельная программа',
-              last: device == null,
+              last: true,
             ),
-            if (device != null) ...[
+          ],
+        ),
+        if (device != null)
+          NGroup(
+            children: [
               NRow(
                 title: 'Устройство',
                 subtitle: 'Android ${device.osVersion}'.trim(),
@@ -2051,13 +2167,11 @@ class NAboutPage extends ConsumerWidget {
                 title: 'HWID',
                 subtitle: device.hwid,
                 last: true,
-                chevron: false,
                 trailing: Icon(Icons.copy_rounded, size: 18, color: p.text2),
                 onTap: () => copyText(context, device.hwid, 'HWID скопирован'),
               ),
             ],
-          ],
-        ),
+          ),
       ],
     );
   }

@@ -101,8 +101,17 @@ Orbit is written from scratch (not a fork). Flutter UI in `lib/`, the tunnel in 
 - Update check (Настройки, by hand only): GitHub releases, tags `v<version>-build<N>`; a build whose
   own release is a pre-release is offered pre-releases too (`newestRelease`).
 - Subscriptions keep `support-url` and a dot colour index; favourites and order per subscription
-  live in settings. Pure logic of the new UI is tested in `test/next_logic_test.dart`; screens in
-  `test/next_preview_test.dart` (goldens in `test/goldens/next/`, both palettes).
+  live in settings. Pure logic of the new UI is tested in `test/next_logic_test.dart`;
+  `test/next_flow_test.dart` (CI) drives the real `OrbitApp` in both palettes: connects, drags the
+  sheet, opens every page, small screens, large text. Screens: `test/next_preview_test.dart`, goldens
+  in `test/goldens/next/` named after the mockups' screens (`home-off`, `ny-home-off`…).
+- New UI rules learnt the hard way: the server sheet is one `DraggableScrollableSheet` for the whole
+  life of the screen (never give it a key that changes: its controller cannot move to another sheet);
+  controllers are created in `initState`, not `late final` on first use; the server list is lazy
+  (`ServerSliver`). Text goes through `ns`/`nm` (line height as in the mockups), rows and cards
+  through `kit.dart`. Snow is grey on the home screen while disconnected, always white elsewhere.
+- Crashes: `crash.log` (`CrashLog` in Dart and Kotlin) is merged into the log page: uncaught errors,
+  and on Android 11+ why a process ended (`ApplicationExitInfo`: crash of the core, ANR, memory).
 
 ## Planned
 - Apply the user's design edits once they send them (from design/Orbit_дизайн.pdf).

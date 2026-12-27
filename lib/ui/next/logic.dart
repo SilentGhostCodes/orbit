@@ -62,7 +62,8 @@ class SpeedNotifier extends Notifier<SpeedState> {
     } on Object {
       return; // no counters on this phone: the panel shows zeros
     }
-    if (now == null) return;
+    // disposed while the counters were read: the panel is closed
+    if (now == null || !ref.mounted) return;
     final at = DateTime.now();
     final last = _last;
     final lastAt = _lastAt;
@@ -77,15 +78,11 @@ class SpeedNotifier extends Notifier<SpeedState> {
       return next.length > SpeedState.window ? next.sublist(next.length - SpeedState.window) : next;
     }
 
-    try {
-      state = SpeedState(
-        down: push(state.down, rate(last.rx, now.rx)),
-        up: push(state.up, rate(last.tx, now.tx)),
-        ready: true,
-      );
-    } on StateError {
-      // disposed while the counters were read
-    }
+    state = SpeedState(
+      down: push(state.down, rate(last.rx, now.rx)),
+      up: push(state.up, rate(last.tx, now.tx)),
+      ready: true,
+    );
   }
 }
 

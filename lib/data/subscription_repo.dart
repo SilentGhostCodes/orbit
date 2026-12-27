@@ -65,7 +65,26 @@ class SubscriptionRepo {
     }
   }
 
+  static List<Subscription>? _next;
+  static bool _saving = false;
+
+  /// One write at a time: several subscriptions refresh at once, and two writes would fight over
+  /// the file. What comes during a write is written right after it, only the newest of it.
   static Future<void> save(List<Subscription> subscriptions) async {
+    _next = subscriptions;
+    if (_saving) return;
+    _saving = true;
+    try {
+      for (var list = _next; list != null; list = _next) {
+        _next = null;
+        await _save(list);
+      }
+    } finally {
+      _saving = false;
+    }
+  }
+
+  static Future<void> _save(List<Subscription> subscriptions) async {
     final file = await _file();
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(jsonEncode([for (final s in subscriptions) s.toJson()]));

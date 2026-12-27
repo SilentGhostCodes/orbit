@@ -76,8 +76,8 @@ class NextPalette extends ThemeExtension<NextPalette> {
   /// The blue notice ("Сейчас действуют правила подписки") and its icon.
   static const info = Color(0xFF6FA8F5);
 
-  /// The subtitle on a quick tile that is on.
-  static const tileOnText = Color(0xFFAEAFB4);
+  /// The subtitle on a tile that is on, and the text of a window: a little lighter than [text2].
+  Color get softText => winter ? const Color(0xFFB9C8E2) : const Color(0xFFAEAFB4);
 
   /// The traffic bar while the VPN is off.
   static const barOff = Color(0xFF8A8B90);
@@ -90,6 +90,10 @@ class NextPalette extends ThemeExtension<NextPalette> {
 
   /// The accent at [alpha] (0..1), for the tinted backgrounds and borders of the design.
   Color accentA(double alpha) => OrbitColors.accent.withValues(alpha: alpha);
+
+  /// Behind what is on or selected: the accent at 14 %. In winter over the card's own colour, or
+  /// the stars would show through.
+  Color get tint => winter ? Color.alphaBlend(accentA(.15), surface) : accentA(.14);
 
   static NextPalette of(BuildContext context) => Theme.of(context).extension<NextPalette>() ?? normal;
 
@@ -121,16 +125,29 @@ extension NextPaletteContext on BuildContext {
   NextPalette get np => NextPalette.of(this);
 }
 
-/// Manrope at a size, weight and colour, as the design writes them (fs-14 fw-700 …).
+/// Manrope at a size, weight and colour, as the design writes them (fs-14 fw-700 …). The line
+/// height is the font's own and there is no letter spacing: left null, both would come from the
+/// Material theme (1.43 and .25) and stretch every text.
 TextStyle ns(double size, FontWeight weight, Color color, {double? height, double? spacing}) => TextStyle(
   fontFamily: OrbitFonts.sans,
   fontSize: size,
   fontWeight: weight,
   color: color,
-  height: height,
-  letterSpacing: spacing,
+  height: height ?? kTextHeightNone,
+  leadingDistribution: TextLeadingDistribution.even,
+  letterSpacing: spacing ?? 0,
 );
 
 /// JetBrains Mono: pings, times, speeds, links.
-TextStyle nm(double size, Color color, {FontWeight weight = FontWeight.w500}) =>
-    TextStyle(fontFamily: OrbitFonts.mono, fontSize: size, fontWeight: weight, color: color);
+TextStyle nm(double size, Color color, {FontWeight weight = FontWeight.w500, double? height}) => TextStyle(
+  fontFamily: OrbitFonts.mono,
+  fontSize: size,
+  fontWeight: weight,
+  color: color,
+  height: height ?? kTextHeightNone,
+  leadingDistribution: TextLeadingDistribution.even,
+  letterSpacing: 0,
+);
+
+/// The height of one line of [ns] text at [size]: Manrope's own.
+double lineOf(BuildContext context, double size) => MediaQuery.textScalerOf(context).scale(size) * 1.366;

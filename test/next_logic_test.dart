@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/data/models.dart';
 import 'package:orbit/data/settings.dart';
@@ -5,6 +7,7 @@ import 'package:orbit/data/subscription_parser.dart';
 import 'package:orbit/state/providers.dart';
 import 'package:orbit/ui/next/logic.dart';
 import 'package:orbit/util/errors.dart';
+import 'package:orbit/util/crash_log.dart';
 import 'package:orbit/util/log_lines.dart';
 
 Map<String, Object?> _release(String tag, {bool pre = false, bool draft = false}) => {
@@ -144,6 +147,33 @@ void main() {
         '2026/12/26 14:41:08 [Info] core second\n',
       ]);
       expect(lines.map((l) => l.text), ['service first', 'core second', 'service third']);
+    });
+
+    test('newest first, a stack trace in its order', () {
+      final lines = mergeLogs([
+        '2026-12-26 14:41:07 Ошибка приложения: Bad state\n  #0 first\n  #1 second\n',
+        '2026-12-26 14:41:10 service\n',
+      ]);
+      expect(newestFirst(lines).map((l) => l.text), [
+        'service',
+        'Ошибка приложения: Bad state',
+        '  #0 first',
+        '  #1 second',
+      ]);
+    });
+
+    test('an error of the app is written once', () {
+      final dir = Directory.systemTemp.createTempSync('orbit-crash');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final log = CrashLog(File('${dir.path}/crash.log'));
+      final stack = StackTrace.current;
+      log
+        ..write('Bad state: no', stack, where: 'while building')
+        ..write('Bad state: no', stack, where: 'while building');
+      final lines = mergeLogs([log.file.readAsStringSync()]);
+      expect(lines.where((l) => l.time.isNotEmpty).single.level, LogLevel.error);
+      expect(lines.first.text, 'Ошибка приложения: Bad state: no');
+      expect(lines.length, greaterThan(2));
     });
   });
 

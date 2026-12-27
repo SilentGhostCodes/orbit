@@ -1,4 +1,5 @@
-/// Lines of Orbit's logs (service.log of the VPN service, xray.log of the core) for the log page.
+/// Lines of Orbit's logs (service.log of the VPN service, xray.log of the core, crash.log of the app)
+/// for the log page.
 enum LogLevel { info, warning, error }
 
 class LogLine {
@@ -78,7 +79,20 @@ LogLine parseLogLine(String line) {
   return LogLine(time: '', level: _guess(line), text: line, at: null);
 }
 
-/// Both files' lines, oldest first, merged by time; at most [limit] of the newest.
+/// [lines] newest first; the lines of one entry (a stack trace) stay in their order under it.
+List<LogLine> newestFirst(List<LogLine> lines) {
+  final entries = <List<LogLine>>[];
+  for (final l in lines) {
+    if (l.time.isEmpty && entries.isNotEmpty) {
+      entries.last.add(l);
+    } else {
+      entries.add([l]);
+    }
+  }
+  return [for (final e in entries.reversed) ...e];
+}
+
+/// The files' lines, oldest first, merged by time; at most [limit] of the newest.
 List<LogLine> mergeLogs(List<String> files, {int limit = 600}) {
   final all = <(DateTime, int, LogLine)>[];
   var order = 0;

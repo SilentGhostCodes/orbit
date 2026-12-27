@@ -12,6 +12,7 @@ import 'package:orbit/state/providers.dart';
 import 'package:orbit/theme/orbit_theme.dart';
 import 'package:orbit/ui/app_host.dart';
 import 'package:orbit/ui/next/palette.dart';
+import 'package:orbit/util/crash_log.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -38,6 +39,7 @@ Future<void> main() async {
     rootBundle.loadString('assets/xray/geoip.txt'),
     DeviceInfo.load(),
   ]);
+  CrashLog(File('${(results[3] as Directory).path}/crash.log')).install();
   final boot = Boot(
     version: (results[0] as PackageInfo).version,
     build: (results[0] as PackageInfo).buildNumber,

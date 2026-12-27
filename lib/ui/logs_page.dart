@@ -20,7 +20,8 @@ class _LogsPageState extends ConsumerState<LogsPage> {
 
   List<File> get _files {
     final xray = File(ref.read(bootProvider).logPath);
-    return [File('${xray.parent.path}/service.log'), xray];
+    final dir = xray.parent.path;
+    return [File('$dir/crash.log'), File('$dir/service.log'), xray];
   }
 
   @override
